@@ -110,3 +110,42 @@
   color: $muted;
   font-weight: 400;
 }
+
+.duplicateOptions {
+  display: grid;
+  gap: 8px;
+  max-height: min(55vh, 460px);
+  overflow-y: auto;
+}
+
+.duplicateOptions button {
+  height: auto;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  text-align: left;
+}
+
+.duplicateOptions span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.duplicateOptions b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duplicateOptions small {
+  color: $muted;
+  font-weight: 400;
+}
+
+.optionDot {
+  width: 9px;
+  height: 32px;
+  flex: 0 0 9px;
+  border-radius: 5px;
+}

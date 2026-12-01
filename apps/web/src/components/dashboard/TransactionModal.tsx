@@ -77,6 +77,9 @@ export function TransactionModal({
   const [prepaymentCardId, setPrepaymentCardId] = useState(
     existingPrepayment ? (transaction?.paymentMethodId ?? "") : "",
   );
+  const [amountIsNegative, setAmountIsNegative] = useState(
+    activeType === "BALANCE" && Number(transaction?.amount ?? 0) < 0,
+  );
   const [category, setCategory] = useState(
     activeType === "BALANCE"
       ? "예산"
@@ -99,6 +102,9 @@ export function TransactionModal({
   }
 
   if (!activeType) return null;
+  const isBudgetDeduction =
+    activeType === "BALANCE" &&
+    (creditCardPrepayment || amountIsNegative);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -202,15 +208,24 @@ export function TransactionModal({
               <MoneyInput
                 name="amount"
                 required
+                className={isBudgetDeduction ? s.deductionInput : undefined}
                 defaultValue={
                   existingPrepayment
                     ? Math.abs(Number(transaction?.amount))
                     : transaction?.amount
                 }
                 allowNegative={activeType === "BALANCE" && !creditCardPrepayment}
+                onNegativeChange={(negative) =>
+                  setAmountIsNegative(creditCardPrepayment || negative)
+                }
                 placeholder="0"
                 disabled={readOnly}
               />
+              {isBudgetDeduction && (
+                <small className={s.deductionHint}>
+                  입력한 금액만큼 현재 예산에서 차감됩니다.
+                </small>
+              )}
             </FormField>
             <FormField label="날짜">
               <Input
@@ -367,6 +382,7 @@ export function TransactionModal({
                 checked={creditCardPrepayment}
                 onChange={(event) => {
                   setCreditCardPrepayment(event.target.checked);
+                  setAmountIsNegative(event.target.checked);
                   if (!event.target.checked) setPrepaymentCardId("");
                 }}
                 disabled={readOnly}

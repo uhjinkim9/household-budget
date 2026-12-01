@@ -19,6 +19,7 @@ const colors: Record<TransactionType, string> = {
   FIXED: "#607cb2",
   VARIABLE: "#e49758",
 };
+const balanceDeductionColor = "#78a994";
 
 export function BudgetCalendar({
   items,
@@ -48,6 +49,10 @@ export function BudgetCalendar({
   onSelectNote: (note: DailyNote) => void;
 }) {
   const [mobileCreateDate, setMobileCreateDate] = useState<string | null>(null);
+  const [duplicatePicker, setDuplicatePicker] = useState<{
+    date: string;
+    events: CalendarEvent[];
+  } | null>(null);
   const uniqueItems = [
     ...items
       .reduce((byId, item) => {
@@ -64,7 +69,10 @@ export function BudgetCalendar({
     start: item.date,
     end: item.date,
     allDay: true,
-    color: colors[item.type],
+    color:
+      item.type === "BALANCE" && Number(item.amount) < 0
+        ? balanceDeductionColor
+        : colors[item.type],
     recurrence: item.recurrenceRule
       ? { freq: item.recurrenceRule as "MONTHLY" }
       : undefined,
@@ -116,6 +124,13 @@ export function BudgetCalendar({
       ["FIXED", "정기 지출", "매월 반복되는 지출"],
       ["VARIABLE", "일시적 소비", "한 번 발생한 소비"],
     ];
+    const duplicableEvents = [
+      ...new Map(
+        payload.events
+          .filter((event) => event.calendarId !== "NOTE")
+          .map((event) => [event.id, event]),
+      ).values(),
+    ];
     return (
       <div className={s.cellMenu}>
         {actions.map(([type, label, hint]) => (
@@ -133,27 +148,23 @@ export function BudgetCalendar({
             </span>
           </button>
         ))}
-        {payload.events
-          .filter((event) => event.calendarId !== "NOTE")
-          .map((event) => (
-            <button
-              key={`duplicate:${event.id}`}
-              onClick={() => {
-                dropdownAction({
-                  action: "duplicate",
-                  date: payload.date,
-                  event,
-                });
-                close();
-              }}
-            >
-              <i className={s.duplicate} />
-              <span>
-                <b>{event.title} 복제</b>
-                <small>같은 내용으로 새 지출 등록</small>
-              </span>
-            </button>
-          ))}
+        {duplicableEvents.length > 0 && (
+          <button
+            onClick={() => {
+              setDuplicatePicker({
+                date: payload.date,
+                events: duplicableEvents,
+              });
+              close();
+            }}
+          >
+            <i className={s.duplicate} />
+            <span>
+              <b>항목 복제</b>
+              <small>{duplicableEvents.length}개 내역 중에서 선택</small>
+            </span>
+          </button>
+        )}
         <button
           onClick={() => {
             const existing = notes.find((note) => note.date === payload.date);
@@ -244,6 +255,39 @@ export function BudgetCalendar({
               <small>그날의 소비 소회를 남겨요</small>
             </span>
           </Button>
+        </div>
+      </Modal>
+      <Modal
+        open={Boolean(duplicatePicker)}
+        title="복제할 내역 선택"
+        onClose={() => setDuplicatePicker(null)}
+      >
+        <div className={s.duplicateOptions}>
+          {duplicatePicker?.events.map((event) => (
+            <Button
+              type="button"
+              variant="ghost"
+              key={event.id}
+              onClick={() => {
+                const date = duplicatePicker.date;
+                setDuplicatePicker(null);
+                dropdownAction({
+                  action: "duplicate",
+                  date,
+                  event,
+                });
+              }}
+            >
+              <i
+                className={s.optionDot}
+                style={{ background: event.color ?? "#8a6bb1" }}
+              />
+              <span>
+                <b>{event.title}</b>
+                <small>같은 내용으로 새 내역을 등록해요.</small>
+              </span>
+            </Button>
+          ))}
         </div>
       </Modal>
     </section>
