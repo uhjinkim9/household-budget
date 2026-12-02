@@ -41,10 +41,15 @@ export class NotificationImport {
   @Column({ name: "source_package", length: 255 })
   sourcePackage!: string;
 
-  @Column({ name: "source_app", length: 100, nullable: true })
+  @Column({
+    name: "source_app",
+    type: "varchar",
+    length: 100,
+    nullable: true,
+  })
   sourceApp!: string | null;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ type: "varchar", length: 255, nullable: true })
   merchant!: string | null;
 
   @Column({ type: "decimal", precision: 15, scale: 2, nullable: true })
