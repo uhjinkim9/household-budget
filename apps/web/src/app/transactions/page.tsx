@@ -29,13 +29,13 @@ const labels: Record<Filter, string> = {
   SPENDING: "전체 소비",
   BALANCE: "예산",
   FIXED: "정기 지출",
-  VARIABLE: "일시적 소비",
+  VARIABLE: "일반 지출",
 };
 
 const typeLabels: Record<TransactionType, string> = {
   BALANCE: "예산",
   FIXED: "정기 지출",
-  VARIABLE: "일시적 소비",
+  VARIABLE: "일반 지출",
 };
 
 const rangeOptions = [
@@ -191,7 +191,7 @@ export default function TransactionsPage() {
           <span>날짜</span>
           <span>내역</span>
           <span>유형</span>
-          <span>결제 수단</span>
+          <span>결제 방법</span>
           <span>금액</span>
         </div>
         {entries.map((item) => (
@@ -242,7 +242,7 @@ export default function TransactionsPage() {
                 ? []
                 : [{ value: "BALANCE", label: "예산" }]),
               { value: "FIXED", label: "정기 지출" },
-              { value: "VARIABLE", label: "일시적 소비" },
+              { value: "VARIABLE", label: "일반 지출" },
             ]}
             value={filter}
             onValueChange={(value) => changeFilter(value as Filter)}
@@ -254,7 +254,7 @@ export default function TransactionsPage() {
         <section className={s.rangePanel}>
           <Select
             options={[
-              { value: "", label: "전체 결제 수단" },
+              { value: "", label: "전체 결제 방법" },
               ...methods.map((method) => ({
                 value: method.id,
                 label: method.name,
@@ -264,7 +264,7 @@ export default function TransactionsPage() {
             onValueChange={changePaymentMethod}
             tone="light"
             width={180}
-            aria-label="결제 수단별 조회"
+            aria-label="결제 방법별 조회"
           />
           <Select
             options={rangeOptions}
@@ -343,7 +343,7 @@ export default function TransactionsPage() {
         <section className={s.summary}>
           <span>
             {paymentMethodId
-              ? `${methods.find((method) => method.id === paymentMethodId)?.name ?? "선택한 결제 수단"} 전체 합계`
+              ? `${methods.find((method) => method.id === paymentMethodId)?.name ?? "선택한 결제 방법"} 전체 합계`
               : `${labels[filter]} 전체 합계`}
           </span>
           <strong>{total.toLocaleString("ko-KR")}원</strong>
@@ -358,7 +358,7 @@ export default function TransactionsPage() {
           <section className={s.card}>
             <div className={s.empty}>
               <b>등록된 내역이 없습니다.</b>
-              <p>대시보드 캘린더나 생성 버튼에서 새 내역을 추가해주세요.</p>
+              <p>대시보드 캘린더나 기록 버튼에서 새 내역을 추가해주세요.</p>
               <Link href="/home">대시보드로 돌아가기</Link>
             </div>
           </section>

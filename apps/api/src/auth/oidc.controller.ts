@@ -54,6 +54,16 @@ export class OidcController {
     response.redirect(login.url);
   }
 
+  @Get("register")
+  async register(
+    @Query("returnUrl") returnUrl: string | undefined,
+    @Res() response: Response,
+  ) {
+    const registration = await this.oidc.begin(returnUrl, "register");
+    this.cookies.setAttempt(response, registration.attemptId);
+    response.redirect(registration.url);
+  }
+
   @Get("callback")
   async callback(
     @Req() request: Request,

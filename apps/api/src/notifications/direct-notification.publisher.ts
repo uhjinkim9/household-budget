@@ -13,7 +13,7 @@ export class DirectNotificationPublisher implements NotificationPublisher {
     const notification = {
       [TransactionType.BALANCE]: { type: "예산", emoji: "💰" },
       [TransactionType.FIXED]: { type: "정기 지출", emoji: "🔁" },
-      [TransactionType.VARIABLE]: { type: "일시적 소비", emoji: "💳" },
+      [TransactionType.VARIABLE]: { type: "일반 지출", emoji: "💳" },
     }[transaction.type];
     const memo = transaction.memo ? `\n> 메모: ${transaction.memo}` : "";
     const message =

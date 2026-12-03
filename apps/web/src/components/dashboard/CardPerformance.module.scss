@@ -81,3 +81,16 @@
   font-size: 14px;
   color: $green;
 }
+@media (max-width: 560px) {
+  .panel { padding: 20px 18px; }
+  .panel h2 { font-size: 20px; }
+  .panel p,
+  .panel header a,
+  .info span,
+  .info small { font-size: 14px; }
+  .panel header a { min-height: 44px; display: flex; align-items: center; }
+  .list article { gap: 11px; padding: 17px 0; }
+  .cardIcon { width: 44px; height: 44px; }
+  .info em { font-size: 16px; font-weight: 700; }
+  .list article > strong { font-size: 16px; }
+}

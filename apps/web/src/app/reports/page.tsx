@@ -262,7 +262,7 @@ export default function ReportsPage() {
                       <div>
                         <b>{item.title}</b>
                         <small>
-                          {item.type === "FIXED" ? "정기 지출" : "일시적 소비"}
+                          {item.type === "FIXED" ? "정기 지출" : "일반 지출"}
                           {item.memo ? ` · ${item.memo}` : ""}
                         </small>
                       </div>

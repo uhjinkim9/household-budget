@@ -46,7 +46,7 @@ export default function PaymentMethodsPage() {
     await refresh();
   }
   async function remove(item: PaymentMethod) {
-    if (!confirm(`${item.name} 결제 수단을 삭제할까요?`)) return;
+    if (!confirm(`${item.name} 항목을 삭제할까요?`)) return;
     try {
       await paymentMethodApi.remove(item.id, workspaceId);
       await refresh();
@@ -69,22 +69,22 @@ export default function PaymentMethodsPage() {
         <header>
           <div>
             <p>자산 관리</p>
-            <h1>결제 수단</h1>
+            <h1>카드·현금 관리</h1>
             <span>
               {workspace?.name}에서 사용하는 현금과 카드를 관리하세요.
             </span>
           </div>
-          <Button onClick={create}>＋ 결제 수단 추가</Button>
+          <Button onClick={create}>＋ 카드·현금 추가</Button>
         </header>
         {error && <p className={s.error}>{error}</p>}
         {workspaceLoading || isLoading ? (
-          <div className={s.empty}>결제 수단을 불러오고 있어요…</div>
+          <div className={s.empty}>카드와 현금을 불러오고 있어요…</div>
         ) : items.length === 0 ? (
           <div className={s.empty}>
             <i>▣</i>
-            <b>등록된 결제 수단이 없습니다.</b>
+            <b>등록된 카드나 현금이 없습니다.</b>
             <p>현금이나 자주 사용하는 카드를 추가해보세요.</p>
-            <Button onClick={create}>첫 결제 수단 추가</Button>
+            <Button onClick={create}>첫 카드·현금 추가</Button>
           </div>
         ) : (
           <section className={s.grid}>
@@ -135,7 +135,7 @@ export default function PaymentMethodsPage() {
                 </div>
                 <h2>{item.name}</h2>
                 {item.type === "CASH" ? (
-                  <p>현금 지출을 기록하는 결제 수단</p>
+                  <p>현금으로 사용한 지출을 기록해요.</p>
                 ) : (
                   <dl>
                     <div>

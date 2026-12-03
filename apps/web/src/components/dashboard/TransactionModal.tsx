@@ -22,7 +22,7 @@ import s from "./TransactionModal.module.scss";
 const labels: Record<TransactionType, string> = {
   BALANCE: "예산",
   FIXED: "정기 지출",
-  VARIABLE: "일시적 소비",
+  VARIABLE: "일반 지출",
 };
 
 export interface TransactionFormValue {
@@ -223,7 +223,7 @@ export function TransactionModal({
               />
               {isBudgetDeduction && (
                 <small className={s.deductionHint}>
-                  입력한 금액만큼 현재 예산에서 차감됩니다.
+                  입력한 금액이 통장에서 빠진 돈으로 반영됩니다.
                 </small>
               )}
             </FormField>
@@ -360,7 +360,7 @@ export function TransactionModal({
           )}
 
           {activeType !== "BALANCE" && (
-            <FormField label="결제 수단">
+            <FormField label="어떻게 결제했나요?">
               <Select
                 name="paymentMethodId"
                 defaultValue={transaction?.paymentMethodId ?? ""}
@@ -387,7 +387,7 @@ export function TransactionModal({
                 }}
                 disabled={readOnly}
               >
-                신용카드 결제액 차감
+                통장에서 빠진 돈
                 <small>
                   실제로 출금된 카드 대금을 예산 감소 내역으로 직접 등록해요.
                 </small>

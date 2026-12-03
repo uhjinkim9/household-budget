@@ -9,12 +9,6 @@ import {
 
 export type { AuthResponse, SessionUser };
 
-export interface VerificationResponse {
-  email: string;
-  expiresInSeconds: number;
-  resendAfterSeconds: number;
-}
-
 export function saveSession(data: AuthResponse) {
   storeSession(data);
 }
@@ -31,24 +25,6 @@ export function clearSession() {
 
 export function authenticate(path: "login", body: Record<string, string>) {
   return publicPost<AuthResponse>(`/auth/${path}`, body);
-}
-
-export function requestRegistration(body: {
-  name: string;
-  email: string;
-  password: string;
-}) {
-  return publicPost<VerificationResponse>("/auth/register", body);
-}
-
-export function verifyEmail(email: string, code: string) {
-  return publicPost<AuthResponse>("/auth/verify-email", { email, code });
-}
-
-export function resendVerification(email: string) {
-  return publicPost<VerificationResponse>("/auth/resend-verification", {
-    email,
-  });
 }
 
 export async function logoutSession() {

@@ -55,10 +55,10 @@ export function PaymentMethodModal({ open, item, workspaceId, onClose, onSave }:
   }
 
   return (
-    <Modal open={open} title={item ? "결제 수단 수정" : "결제 수단 추가"} onClose={onClose}>
+    <Modal open={open} title={item ? "카드·현금 수정" : "카드·현금 추가"} onClose={onClose}>
       <form className={s.form} onSubmit={submit}>
         {error && <p className={s.error}>{error}</p>}
-        <FormField label="결제 수단 유형">
+        <FormField label="종류">
           <Select value={type} onChange={(event) => setType(event.target.value as PaymentMethodType)}>
             <option value="CASH">현금</option>
             <option value="BANK_ACCOUNT">계좌이체</option>

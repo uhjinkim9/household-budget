@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -45,7 +44,10 @@ export default function LoginPage() {
       description="가계부를 관리하려면 로그인해주세요."
       footer={
         <>
-          아직 계정이 없나요?<Link href="/signup">회원가입</Link>
+          아직 계정이 없나요?
+          <a href={`${API_BASE}/auth/oidc/register`}>
+            Mercury Lab 통합 회원가입
+          </a>
         </>
       }
     >
@@ -68,7 +70,7 @@ export default function LoginPage() {
         >
           Mercury Lab 통합 로그인
         </Button>
-        <div className={s.divider}>또는 기존 계정으로 로그인</div>
+        <div className={s.divider}>또는 기존 가계부 계정으로 로그인</div>
         <FormField label="이메일">
           <Input
             name="email"

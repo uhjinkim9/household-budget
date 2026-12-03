@@ -95,7 +95,10 @@ export class OidcService {
     this.redirectUri = config.get<string>("OIDC_REDIRECT_URI", "");
   }
 
-  async begin(returnUrl = "/home") {
+  async begin(
+    returnUrl = "/home",
+    screen: "login" | "register" = "login",
+  ) {
     this.assertConfigured();
     await this.attempts.delete({ expiresAt: LessThan(new Date()) });
     const state = this.randomValue();
@@ -111,7 +114,10 @@ export class OidcService {
       }),
     );
     const discovery = await this.discovery();
-    const url = new URL(discovery.authorization_endpoint);
+    const url =
+      screen === "register"
+        ? new URL(`${this.issuer}/protocol/openid-connect/registrations`)
+        : new URL(discovery.authorization_endpoint);
     url.search = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,

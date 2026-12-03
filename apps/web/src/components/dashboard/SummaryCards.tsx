@@ -27,7 +27,7 @@ export function SummaryCards({
     {
       label: "이번 달 소비",
       value: money(spent),
-      hint: "정기 + 일시적 소비",
+      hint: "정기 + 일반 지출",
       tone: "spent",
       type: "SPENDING",
     },
@@ -39,7 +39,7 @@ export function SummaryCards({
       type: "FIXED",
     },
     {
-      label: "일시적 소비",
+      label: "일반 지출",
       value: money(variable),
       hint: "이번 달 변동 지출",
       tone: "variable",

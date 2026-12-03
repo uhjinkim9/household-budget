@@ -27,7 +27,7 @@ export function BudgetBreakdownModal({
     CASH: "현금 소비 · 소비일 기준 즉시 차감",
     CHECK_CARD: "체크카드 소비 · 소비일 기준 즉시 차감",
     BANK_ACCOUNT: "계좌이체 소비 · 소비일 기준 즉시 차감",
-    UNASSIGNED: "결제수단 없이 등록된 소비 · 소비일 기준 즉시 차감",
+    UNASSIGNED: "결제 방법 없이 등록된 지출 · 사용일 기준 즉시 반영",
   };
 
   return (
@@ -68,16 +68,16 @@ export function BudgetBreakdownModal({
                 <small>소비일 기준 즉시 차감</small>
               </div>
               <div>
-                <span>결제수단 미지정 소비</span>
+                <span>결제 방법 미지정 지출</span>
                 <strong className={s.negative}>- {money(unassignedSpent)}</strong>
-                <small>결제수단 없이 등록된 소비를 소비일 기준으로 차감</small>
+                <small>결제 방법 없이 등록된 지출을 사용일 기준으로 반영</small>
               </div>
             </>
           )}
           <div>
-            <span>신용카드 결제액 차감</span>
+            <span>통장에서 빠진 돈</span>
             <strong className={s.negative}>- {money(creditCardPrepaid)}</strong>
-            <small>사용자가 카드 대금으로 직접 등록해 예산에서 차감한 금액</small>
+            <small>카드 대금 등으로 통장에서 실제 빠져나간 금액</small>
           </div>
         </div>
 

@@ -155,7 +155,7 @@ export default function AutoEntryPage() {
                     {categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
                   </Select>
                   <Select name="paymentMethodId" defaultValue="">
-                    <option value="">결제 수단 미지정</option>
+                    <option value="">결제 방법 미지정</option>
                     {paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
                   </Select>
                 </div>

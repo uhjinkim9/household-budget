@@ -77,22 +77,32 @@ export function Sidebar() {
       </div>
       <nav>
         {active?.role !== "VIEWER" && (
-          <Link href="/home" className={pathname === "/home" ? s.active : ""}>
-            ⌂<span>대시보드</span>
+          <Link href="/home" className={pathname === "/home" ? s.active : ""} title="홈" aria-current={pathname === "/home" ? "page" : undefined}>
+            <NavIcon name="home" />
+            <span className={s.desktopLabel}>대시보드</span>
+            <span className={s.mobileLabel}>홈</span>
           </Link>
         )}
         <Link
           href="/transactions?type=SPENDING"
           className={pathname === "/transactions" ? s.active : ""}
+          title="거래 내역"
+          aria-current={pathname === "/transactions" ? "page" : undefined}
         >
-          ▤<span>거래 내역</span>
+          <NavIcon name="receipt" />
+          <span className={s.desktopLabel}>거래 내역</span>
+          <span className={s.mobileLabel}>내역</span>
         </Link>
         {active?.role !== "VIEWER" && (
           <Link
             href="/reports"
             className={pathname === "/reports" ? s.active : ""}
+            title="지출 리포트"
+            aria-current={pathname === "/reports" ? "page" : undefined}
           >
-            ◕<span>지출 리포트</span>
+            <NavIcon name="chart" />
+            <span className={s.desktopLabel}>지출 리포트</span>
+            <span className={s.mobileLabel}>리포트</span>
           </Link>
         )}
         {active?.role === "OWNER" && (
@@ -100,17 +110,34 @@ export function Sidebar() {
             <Link
               href="/payment-methods"
               className={pathname === "/payment-methods" ? s.active : ""}
+              title="카드·현금 관리"
+              aria-current={pathname === "/payment-methods" ? "page" : undefined}
             >
-              ▣<span>결제 수단</span>
+              <NavIcon name="card" />
+              <span className={s.desktopLabel}>카드·현금 관리</span>
+              <span className={s.mobileLabel}>카드·현금</span>
             </Link>
             <Link
               href="/members"
               className={pathname === "/members" ? s.active : ""}
+              title="가계 구성원"
+              aria-current={pathname === "/members" ? "page" : undefined}
             >
-              ♧<span>가계 구성원</span>
+              <NavIcon name="users" />
+              <span className={s.desktopLabel}>가계 구성원</span>
+              <span className={s.mobileLabel}>구성원</span>
             </Link>
           </>
         )}
+        <Link
+          href="/settings"
+          className={`${s.mobileSettings} ${pathname.startsWith("/settings") ? s.active : ""}`}
+          title="설정"
+          aria-current={pathname.startsWith("/settings") ? "page" : undefined}
+        >
+          <NavIcon name="settings" />
+          <span className={s.mobileLabel}>설정</span>
+        </Link>
       </nav>
       <div className={s.bottom}>
         <Link href="/settings" className={s.user}>
@@ -135,5 +162,33 @@ export function Sidebar() {
         </Link>
       </div>
     </aside>
+  );
+}
+
+function NavIcon({
+  name,
+}: {
+  name: "home" | "receipt" | "chart" | "card" | "users" | "settings";
+}) {
+  const paths = {
+    home: <><path d="M3 11 12 3l9 8" /><path d="M5 10v10h14V10" /><path d="M9 20v-6h6v6" /></>,
+    receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
+    chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+    card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /></>,
+    users: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2" /><path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" /></>,
+  };
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
   );
 }

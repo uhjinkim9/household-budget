@@ -1,36 +1,16 @@
-import { Body, Controller, Post, Req, Res } from "@nestjs/common";
-import { IsEmail, IsString, Length, MinLength } from "class-validator";
+import { Body, Controller, GoneException, Post, Req, Res } from "@nestjs/common";
+import { IsEmail, IsString } from "class-validator";
 import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
 import { OidcService } from "./oidc.service";
 import { AuthService } from "./auth.service";
 
-class RegisterDto {
-  @IsEmail()
-  email!: string;
-  @IsString()
-  @MinLength(8)
-  password!: string;
-  @IsString()
-  @MinLength(2)
-  name!: string;
-}
 class LoginDto {
   @IsEmail()
   email!: string;
   @IsString()
   password!: string;
 }
-class EmailDto {
-  @IsEmail()
-  email!: string;
-}
-class VerifyDto extends EmailDto {
-  @IsString()
-  @Length(6, 6)
-  code!: string;
-}
-
 @Controller("auth")
 export class AuthController {
   constructor(
@@ -40,27 +20,18 @@ export class AuthController {
   ) {}
 
   @Post("register")
-  register(@Body() dto: RegisterDto) {
-    return this.auth.requestRegistration(dto.email, dto.password, dto.name);
+  register() {
+    throw this.registrationMoved();
   }
 
   @Post("verify-email")
-  async verify(
-    @Body() dto: VerifyDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const session = await this.auth.verifyRegistration(dto.email, dto.code);
-    this.cookies.setAppSession(
-      response,
-      session.response.accessToken,
-      session.refreshToken,
-    );
-    return { user: session.response.user };
+  verify() {
+    throw this.registrationMoved();
   }
 
   @Post("resend-verification")
-  resend(@Body() dto: EmailDto) {
-    return this.auth.resendVerification(dto.email);
+  resend() {
+    throw this.registrationMoved();
   }
 
   @Post("login")
@@ -104,5 +75,11 @@ export class AuthController {
     );
     this.cookies.clearAll(response);
     return { success: true, logoutUrl };
+  }
+
+  private registrationMoved() {
+    return new GoneException(
+      "신규 회원가입은 Mercury Lab 통합 회원가입을 이용해주세요.",
+    );
   }
 }
