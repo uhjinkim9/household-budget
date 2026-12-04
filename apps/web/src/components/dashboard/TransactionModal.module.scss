@@ -23,6 +23,51 @@
   border-radius: $radius-sm;
   background: #fafcfb;
 }
+.balanceOption[hidden] {
+  display: none;
+}
+.additionalToggle {
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 13px;
+  border: 1px solid $line;
+  border-radius: $radius-sm;
+  background: #fafcfb;
+  color: $ink;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.additionalToggle span {
+  display: grid;
+  gap: 3px;
+}
+.additionalToggle small {
+  color: $muted;
+  font-size: 12px;
+  font-weight: 400;
+}
+.additionalToggle i {
+  font-style: normal;
+  font-size: 22px;
+  transition: transform .18s ease;
+}
+.additionalToggle[aria-expanded="true"] i {
+  transform: rotate(180deg);
+}
+.additionalFields {
+  display: grid;
+  gap: 17px;
+  padding: 15px;
+  border: 1px solid $line;
+  border-radius: $radius-sm;
+  background: #fafcfb;
+}
+.additionalFields[hidden] {
+  display: none;
+}
 .balanceOption small {
   margin-top: 6px;
   color: $muted;
@@ -125,6 +170,18 @@
   .foodItemsHeader {
     align-items: stretch;
     flex-direction: column;
+  }
+  .additionalToggle {
+    min-height: 64px;
+  }
+  .additionalToggle b {
+    font-size: 16px;
+  }
+  .additionalToggle small {
+    font-size: 14px;
+  }
+  .additionalFields {
+    padding: 13px;
   }
   .foodItemRow {
     grid-template-columns: 1fr 1fr;

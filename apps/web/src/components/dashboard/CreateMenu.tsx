@@ -20,7 +20,7 @@ export function CreateMenu({ onSelect }: { onSelect: (type: TransactionType) => 
   }, []);
   function select(type: TransactionType) { setOpen(false); onSelect(type); }
   return <div className={s.createMenu} ref={root}>
-    <Button onClick={() => setOpen(value => !value)} aria-expanded={open} aria-haspopup="menu">＋ 기록</Button>
+    <Button onClick={() => setOpen(value => !value)} aria-expanded={open} aria-haspopup="menu">＋ 지출 기록</Button>
     {open && <div className={s.dropdownPanel} role="menu">
       {actions.map(action => <button className={s.menuItem} role="menuitem" key={action.type} onClick={() => select(action.type)}>
         <i className={`${s.itemIcon} ${s[action.tone]}`}>{action.icon}</i>

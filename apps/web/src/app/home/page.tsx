@@ -12,6 +12,7 @@ import { CreateMenu } from "@/components/dashboard/CreateMenu";
 import { TransactionModal } from "@/components/dashboard/TransactionModal";
 import { DailyNoteModal } from "@/components/dashboard/DailyNoteModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { TransactionCreatedToast } from "@/components/ui/TransactionCreatedToast";
 import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
 import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
@@ -92,6 +93,7 @@ export default function Dashboard() {
     >(null),
     [calendarDeleteLoading, setCalendarDeleteLoading] = useState(false);
   const [budgetBreakdownOpen, setBudgetBreakdownOpen] = useState(false);
+  const [createdTransaction, setCreatedTransaction] = useState<Transaction | null>(null);
   const monthlyItems = useMemo(() => {
     const occursThisMonth = (item: Transaction) =>
       (item.date >= currentMonth.from && item.date <= currentMonth.to) ||
@@ -147,7 +149,10 @@ export default function Dashboard() {
     };
     if (selected && !options?.copy)
       await api.updateTransaction(selected.id, body);
-    else await api.createTransaction(body);
+    else {
+      const created = await api.createTransaction(body);
+      setCreatedTransaction(created);
+    }
     await qc.invalidateQueries({ queryKey: ["transactions", workspaceId] });
     await qc.invalidateQueries({
       queryKey: ["dashboard-balance", workspaceId],
@@ -163,6 +168,15 @@ export default function Dashboard() {
     await qc.invalidateQueries({
       queryKey: ["dashboard-balance", workspaceId],
     });
+    await qc.invalidateQueries({
+      queryKey: ["next-card-payment-balance", workspaceId],
+    });
+  }
+  async function undoCreatedTransaction() {
+    if (!workspaceId || !createdTransaction) return;
+    await api.deleteTransaction(createdTransaction.id, workspaceId);
+    await qc.invalidateQueries({ queryKey: ["transactions", workspaceId] });
+    await qc.invalidateQueries({ queryKey: ["dashboard-balance", workspaceId] });
     await qc.invalidateQueries({
       queryKey: ["next-card-payment-balance", workspaceId],
     });
@@ -339,6 +353,14 @@ export default function Dashboard() {
         asOf={balanceAsOf}
         onClose={() => setBudgetBreakdownOpen(false)}
       />
+      {createdTransaction && (
+        <TransactionCreatedToast
+          key={createdTransaction.id}
+          transaction={createdTransaction}
+          onUndo={undoCreatedTransaction}
+          onDismiss={() => setCreatedTransaction(null)}
+        />
+      )}
     </div>
   );
 }

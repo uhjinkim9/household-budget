@@ -29,6 +29,7 @@ export interface Transaction {
   date: string;
   recurrenceRule?: string;
   balanceMode?: BalanceMode | null;
+  isPerformanceExcluded?: boolean;
   foodItems?: TransactionFoodItem[];
 }
 export type PaymentMethodType =

@@ -2,7 +2,7 @@
 
 @media (max-width: 560px) {
   .shell > main {
-    padding: 24px 12px 56px;
+    padding: 24px 12px calc(140px + env(safe-area-inset-bottom));
   }
   .header {
     gap: 14px;

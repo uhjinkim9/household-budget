@@ -34,6 +34,7 @@ export interface TransactionFormValue {
   date: string;
   paymentMethodId?: string;
   balanceMode?: "CUMULATIVE" | "MONTHLY_RESET";
+  isPerformanceExcluded?: boolean;
   foodItems?: TransactionFoodItem[];
 }
 
@@ -88,6 +89,16 @@ export function TransactionModal({
   const [foodItems, setFoodItems] = useState<TransactionFoodItem[]>(() =>
     (transaction?.foodItems ?? []).map((item) => ({ ...item })),
   );
+  const [showAdditional, setShowAdditional] = useState(
+    readOnly ||
+      Boolean(
+        transaction?.memo ||
+          transaction?.foodItems?.length ||
+          transaction?.isPerformanceExcluded ||
+          transaction?.balanceMode === "MONTHLY_RESET" ||
+          existingPrepayment,
+      ),
+  );
   const editing = Boolean(transaction) && !copying;
   const categoryOptions =
     activeType === "BALANCE"
@@ -136,6 +147,10 @@ export function TransactionModal({
               ? form.get("monthlyReset")
                 ? "MONTHLY_RESET"
                 : "CUMULATIVE"
+              : undefined,
+          isPerformanceExcluded:
+            activeType !== "BALANCE"
+              ? form.get("isPerformanceExcluded") === "on"
               : undefined,
           foodItems:
             activeType !== "BALANCE" && category === "식비"
@@ -188,7 +203,7 @@ export function TransactionModal({
         size={category === "식비" ? "wide" : "default"}
       >
         <form className={s.form} onSubmit={submit}>
-          <FormField label="내역 이름">
+          <FormField label={activeType === "BALANCE" ? "내역 이름" : "어디에 썼나요?"}>
             <Input
               name="title"
               lang="ko"
@@ -204,7 +219,7 @@ export function TransactionModal({
           </FormField>
 
           <div className={s.row}>
-            <FormField label="금액">
+            <FormField label={activeType === "BALANCE" ? "금액" : "얼마를 썼나요?"}>
               <MoneyInput
                 name="amount"
                 required
@@ -227,7 +242,7 @@ export function TransactionModal({
                 </small>
               )}
             </FormField>
-            <FormField label="날짜">
+            <FormField label={activeType === "BALANCE" ? "날짜" : "언제 썼나요?"}>
               <Input
                 name="date"
                 type="date"
@@ -238,6 +253,45 @@ export function TransactionModal({
             </FormField>
           </div>
 
+          {activeType !== "BALANCE" && (
+            <FormField label="어떻게 결제했나요?">
+              <Select
+                name="paymentMethodId"
+                defaultValue={transaction?.paymentMethodId ?? ""}
+                disabled={readOnly}
+              >
+                <option value="">선택 안 함</option>
+                {methods.map((method) => (
+                  <option value={method.id} key={method.id}>
+                    {method.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
+
+          {activeType !== "BALANCE" && !readOnly && (
+            <button
+              className={s.additionalToggle}
+              type="button"
+              aria-expanded={showAdditional}
+              aria-controls="transaction-additional-fields"
+              onClick={() => setShowAdditional((current) => !current)}
+            >
+              <span>
+                <b>추가 정보 입력</b>
+                <small>카테고리, 식재료, 메모, 카드 실적 제외</small>
+              </span>
+              <i aria-hidden="true">⌄</i>
+            </button>
+          )}
+
+          {activeType !== "BALANCE" && (
+            <div
+              id="transaction-additional-fields"
+              className={s.additionalFields}
+              hidden={!showAdditional}
+            >
           <FormField label="카테고리">
             <Select
               name="category"
@@ -257,7 +311,7 @@ export function TransactionModal({
             </Select>
           </FormField>
 
-          {activeType !== "BALANCE" && category === "식비" && (
+          {category === "식비" && (
             <section className={s.foodItems}>
               <div className={s.foodItemsHeader}>
                 <div>
@@ -359,25 +413,55 @@ export function TransactionModal({
             </section>
           )}
 
-          {activeType !== "BALANCE" && (
-            <FormField label="어떻게 결제했나요?">
-              <Select
-                name="paymentMethodId"
-                defaultValue={transaction?.paymentMethodId ?? ""}
+              <Checkbox
+                name="isPerformanceExcluded"
+                defaultChecked={transaction?.isPerformanceExcluded ?? false}
                 disabled={readOnly}
               >
-                <option value="">선택 안 함</option>
-                {methods.map((method) => (
-                  <option value={method.id} key={method.id}>
-                    {method.name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+                카드 실적에서 제외
+                <small>카드 사용액에는 남기되 실적 합계에는 포함하지 않아요.</small>
+              </Checkbox>
+
+              <FormField
+                label="메모 (선택)"
+                hint="구매처나 기억해둘 내용을 간단히 남겨보세요."
+              >
+                <Textarea
+                  name="memo"
+                  lang="ko"
+                  inputMode="text"
+                  maxLength={500}
+                  rows={3}
+                  defaultValue={transaction?.memo ?? ""}
+                  placeholder="예: 쿠팡에서 생필품 구매"
+                  disabled={readOnly}
+                />
+              </FormField>
+            </div>
+          )}
+
+          {activeType === "BALANCE" && !readOnly && (
+            <button
+              className={s.additionalToggle}
+              type="button"
+              aria-expanded={showAdditional}
+              aria-controls="balance-additional-fields"
+              onClick={() => setShowAdditional((current) => !current)}
+            >
+              <span>
+                <b>추가 설정</b>
+                <small>통장에서 빠진 돈, 매월 반복 설정</small>
+              </span>
+              <i aria-hidden="true">⌄</i>
+            </button>
           )}
 
           {activeType === "BALANCE" && (
-            <div className={s.balanceOption}>
+            <div
+              id="balance-additional-fields"
+              className={s.balanceOption}
+              hidden={!showAdditional}
+            >
               <Checkbox
                 checked={creditCardPrepayment}
                 onChange={(event) => {
@@ -429,24 +513,6 @@ export function TransactionModal({
                 ? "날짜를 확인한 뒤 새로운 정기 지출로 등록해주세요."
                 : "수정하거나 삭제하면 매월 표시되는 정기 지출 전체에 적용됩니다."}
             </p>
-          )}
-
-          {activeType !== "BALANCE" && (
-            <FormField
-              label="메모 (선택)"
-              hint="구매처나 기억해둘 내용을 간단히 남겨보세요."
-            >
-              <Textarea
-                name="memo"
-                lang="ko"
-                inputMode="text"
-                maxLength={500}
-                rows={3}
-                defaultValue={transaction?.memo ?? ""}
-                placeholder="예: 쿠팡에서 생필품 구매"
-                disabled={readOnly}
-              />
-            </FormField>
           )}
 
           {error && <p className={s.error}>{error}</p>}

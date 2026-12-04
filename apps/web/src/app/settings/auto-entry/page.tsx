@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { Sidebar } from "@/components/layout/Sidebar";
 import { api } from "@/lib/api";
 import {
   notificationImportApi,
@@ -105,7 +106,9 @@ export default function AutoEntryPage() {
 
   const pending = items.filter((item) => item.status === "PENDING");
   return (
-    <main className={s.page}>
+    <div className={s.shell}>
+      <Sidebar />
+      <main className={s.page}>
       <header>
         <p>환경설정</p>
         <h1>Android 거래 자동등록</h1>
@@ -168,6 +171,7 @@ export default function AutoEntryPage() {
           </div>
         )}
       </section>
-    </main>
+      </main>
+    </div>
   );
 }

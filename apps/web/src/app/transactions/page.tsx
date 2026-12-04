@@ -8,6 +8,7 @@ import { TransactionModal } from "@/components/dashboard/TransactionModal";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { TransactionCreatedToast } from "@/components/ui/TransactionCreatedToast";
 import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
 import {
@@ -58,6 +59,7 @@ export default function TransactionsPage() {
   const [customTo, setCustomTo] = useState(initialMonth.to);
   const [paymentMethodId, setPaymentMethodId] = useState("");
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const [createdTransaction, setCreatedTransaction] = useState<Transaction | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -160,7 +162,10 @@ export default function TransactionsPage() {
           ? "MONTHLY"
           : undefined,
     };
-    if (options?.copy) await api.createTransaction(body);
+    if (options?.copy) {
+      const created = await api.createTransaction(body);
+      setCreatedTransaction(created);
+    }
     else await api.updateTransaction(selected.id, body);
     await queryClient.invalidateQueries({
       queryKey: ["transactions", workspaceId],
@@ -181,6 +186,19 @@ export default function TransactionsPage() {
     });
     await queryClient.invalidateQueries({
       queryKey: ["dashboard-balance", workspaceId],
+    });
+  }
+  async function undoCreatedTransaction() {
+    if (!workspaceId || !createdTransaction) return;
+    await api.deleteTransaction(createdTransaction.id, workspaceId);
+    await queryClient.invalidateQueries({
+      queryKey: ["transactions", workspaceId],
+    });
+    await queryClient.invalidateQueries({
+      queryKey: ["dashboard-balance", workspaceId],
+    });
+    await queryClient.invalidateQueries({
+      queryKey: ["next-card-payment-balance", workspaceId],
     });
   }
 
@@ -411,6 +429,14 @@ export default function TransactionsPage() {
         onDelete={selected ? remove : undefined}
         readOnly={workspace?.role === "VIEWER"}
       />
+      {createdTransaction && (
+        <TransactionCreatedToast
+          key={createdTransaction.id}
+          transaction={createdTransaction}
+          onUndo={undoCreatedTransaction}
+          onDismiss={() => setCreatedTransaction(null)}
+        />
+      )}
     </div>
   );
 }

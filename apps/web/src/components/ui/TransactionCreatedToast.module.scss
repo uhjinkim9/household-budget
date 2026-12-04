@@ -1,0 +1,66 @@
+@use "../../styles/tokens" as *;
+
+.toast {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 32px));
+  min-height: 64px;
+  padding: 13px 14px 13px 18px;
+  border-radius: 14px;
+  background: #173d2d;
+  color: #fff;
+  box-shadow: 0 14px 40px rgba(17, 42, 30, .28);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.toast > div {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.toast b {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.toast small {
+  color: #ffd3cf;
+  font-size: 13px;
+}
+.toast button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.toast button:disabled {
+  opacity: .65;
+}
+.toast .close {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: 22px;
+}
+@media (max-width: 850px) {
+  .toast {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    width: calc(100vw - 20px);
+    min-height: 76px;
+    padding: 12px 8px 12px 14px;
+    gap: 8px;
+  }
+  .toast b { font-size: 16px; }
+  .toast small { font-size: 14px; }
+  .toast button { min-height: 48px; font-size: 16px; }
+}
