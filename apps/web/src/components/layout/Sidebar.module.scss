@@ -191,6 +191,9 @@
   .sidebar nav .mobileSettings {
     display: flex;
   }
+  .sidebar nav .membersLink {
+    display: none;
+  }
   .sidebar nav a:hover,
   .sidebar nav .active {
     background: #e7f2eb;

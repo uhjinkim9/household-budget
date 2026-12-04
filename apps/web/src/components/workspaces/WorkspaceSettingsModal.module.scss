@@ -204,6 +204,21 @@
   gap: 12px;
   overflow: hidden;
 }
+.categoryIntro {
+  padding: 14px;
+  border-radius: 10px;
+  background: $mint;
+}
+.categoryIntro b {
+  color: $green;
+  font-size: 14px;
+}
+.categoryIntro p {
+  margin: 5px 0 0;
+  color: $muted;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .addCategory,
 .categoryList form {
   display: grid;
@@ -234,11 +249,52 @@
   padding: 35px;
 }
 @media (max-width: 560px) {
+  .modal {
+    max-height: 76vh;
+  }
   .modal > nav {
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
   }
   .modal > nav button {
-    min-width: 88px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 8px 5px;
+    font-size: 14px;
+  }
+  .memberList article {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 15px 2px;
+  }
+  .memberList article > div {
+    min-width: 0;
+  }
+  .memberList article > select {
+    grid-column: 2;
+    width: 100%;
+  }
+  .memberList article > button {
+    grid-column: 3;
+    min-width: 70px;
+  }
+  .categoryIntro b {
+    font-size: 16px;
+  }
+  .categoryIntro p {
+    font-size: 14px;
+  }
+  .addCategory,
+  .categoryList form {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .addCategory button,
+  .categoryList form button {
+    grid-column: 2;
+    width: 100%;
   }
   .inviteIntro {
     align-items: stretch;

@@ -270,6 +270,27 @@ export function TransactionModal({
             </FormField>
           )}
 
+          {activeType !== "BALANCE" && (
+            <FormField label="카테고리">
+              <Select
+                name="category"
+                required
+                value={category || categoryOptions[0] || ""}
+                onChange={(event) => setCategory(event.target.value)}
+                disabled={readOnly}
+              >
+                {categoryOptions.length === 0 && (
+                  <option value="">환경설정에서 카테고리를 추가해주세요</option>
+                )}
+                {categoryOptions.map((category) => (
+                  <option value={category} key={category}>
+                    {category}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
+
           {activeType !== "BALANCE" && !readOnly && (
             <button
               className={s.additionalToggle}
@@ -280,7 +301,7 @@ export function TransactionModal({
             >
               <span>
                 <b>추가 정보 입력</b>
-                <small>카테고리, 식재료, 메모, 카드 실적 제외</small>
+                <small>식재료, 메모, 카드 실적 제외</small>
               </span>
               <i aria-hidden="true">⌄</i>
             </button>
@@ -292,25 +313,6 @@ export function TransactionModal({
               className={s.additionalFields}
               hidden={!showAdditional}
             >
-          <FormField label="카테고리">
-            <Select
-              name="category"
-              required
-              value={category || categoryOptions[0] || ""}
-              onChange={(event) => setCategory(event.target.value)}
-              disabled={readOnly}
-            >
-              {categoryOptions.length === 0 && (
-                <option value="">환경설정에서 카테고리를 추가해주세요</option>
-              )}
-              {categoryOptions.map((category) => (
-                <option value={category} key={category}>
-                  {category}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-
           {category === "식비" && (
             <section className={s.foodItems}>
               <div className={s.foodItemsHeader}>

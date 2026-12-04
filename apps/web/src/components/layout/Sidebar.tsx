@@ -119,7 +119,7 @@ export function Sidebar() {
             </Link>
             <Link
               href="/members"
-              className={pathname === "/members" ? s.active : ""}
+              className={`${s.membersLink} ${pathname === "/members" ? s.active : ""}`}
               title="가계 구성원"
               aria-current={pathname === "/members" ? "page" : undefined}
             >

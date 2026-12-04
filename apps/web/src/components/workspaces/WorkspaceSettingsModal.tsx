@@ -11,14 +11,16 @@ import s from "./WorkspaceSettingsModal.module.scss";
 export function WorkspaceSettingsModal({
   workspace,
   onClose,
+  initialTab = "general",
 }: {
   workspace: Workspace | null;
   onClose: () => void;
+  initialTab?: "general" | "members" | "invites" | "categories";
 }) {
   const qc = useQueryClient(),
     [error, setError] = useState(""),
     [tab, setTab] = useState<"general" | "members" | "invites" | "categories">(
-      "general",
+      initialTab,
     ),
     [inviteBusy, setInviteBusy] = useState(false),
     [webhookBusy, setWebhookBusy] = useState(""),
@@ -452,6 +454,13 @@ export function WorkspaceSettingsModal({
           </div>
         ) : (
           <div className={s.categories}>
+            <div className={s.categoryIntro}>
+              <b>{workspace.name}의 소비 카테고리</b>
+              <p>
+                지출 등록과 리포트에 사용됩니다. 알아보기 쉬운 이름과 색상으로
+                관리해주세요.
+              </p>
+            </div>
             <form className={s.addCategory} onSubmit={addCategory}>
               <input
                 type="color"
