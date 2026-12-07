@@ -12,11 +12,12 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { profileApi, type Profile } from "@/lib/profile-api";
 import s from "./page.module.scss";
+import toastStyles from "@/components/ui/TransactionCreatedToast.module.scss";
 export default function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null),
     [image, setImage] = useState<string | null>(null),
     [error, setError] = useState(""),
-    [message, setMessage] = useState(""),
+    [message, setMessage] = useState<{ text: string } | null>(null),
     [loading, setLoading] = useState(false),
     fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -28,58 +29,75 @@ export default function SettingsPage() {
       })
       .catch((e) => setError(e.message));
   }, []);
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  function applyProfile(updated: Profile) {
+    setProfile(updated);
+    setImage(updated.profileImageUrl);
+    const stored = JSON.parse(localStorage.getItem("budget-user") ?? "{}");
+    localStorage.setItem("budget-user", JSON.stringify({ ...stored, ...updated }));
+    window.dispatchEvent(new Event("profile-updated"));
+  }
+
   async function selectImage(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file || !profile || loading) return;
+    setError("");
+    setMessage(null);
     if (!file.type.startsWith("image/")) {
       setError("이미지 파일만 선택할 수 있습니다.");
       return;
     }
-    setImage(await resizeAvatar(file));
+    setLoading(true);
+    try {
+      const image = await resizeAvatar(file);
+      applyProfile(await profileApi.update({ name: profile.name, profileImageUrl: image }));
+      setMessage({ text: "프로필 사진을 업로드했어요." });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "사진을 저장하지 못했습니다.");
+    } finally {
+      setLoading(false);
+    }
   }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!profile || loading) return;
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get("name") ?? "").trim();
+    const newPassword = String(data.get("newPassword") ?? "");
+    const confirm = String(data.get("passwordConfirm") ?? "");
     setError("");
-    setMessage("");
-    setLoading(true);
-    const d = new FormData(e.currentTarget),
-      newPassword = String(d.get("newPassword") ?? ""),
-      confirm = String(d.get("passwordConfirm") ?? "");
-    if (newPassword && newPassword !== confirm) {
+    setMessage(null);
+    if (newPassword !== confirm) {
       setError("새 비밀번호가 서로 일치하지 않습니다.");
-      setLoading(false);
       return;
     }
+    if (name === profile.name && image === profile.profileImageUrl && !newPassword) {
+      setMessage({ text: "변경사항이 없어요." });
+      return;
+    }
+    setLoading(true);
     try {
-      const updated = await profileApi.update({
-        name: String(d.get("name")),
+      applyProfile(await profileApi.update({
+        name,
         profileImageUrl: image,
-        currentPassword: String(d.get("currentPassword") ?? "") || undefined,
+        currentPassword: String(data.get("currentPassword") ?? "") || undefined,
         newPassword: newPassword || undefined,
-      });
-      setProfile(updated);
-      const stored = JSON.parse(localStorage.getItem("budget-user") ?? "{}");
-      localStorage.setItem(
-        "budget-user",
-        JSON.stringify({ ...stored, ...updated }),
-      );
-      window.dispatchEvent(new Event("profile-updated"));
-      setMessage("프로필을 저장했습니다.");
-      (
-        e.currentTarget.elements.namedItem(
-          "currentPassword",
-        ) as HTMLInputElement
-      ).value = "";
-      (
-        e.currentTarget.elements.namedItem("newPassword") as HTMLInputElement
-      ).value = "";
-      (
-        e.currentTarget.elements.namedItem(
-          "passwordConfirm",
-        ) as HTMLInputElement
-      ).value = "";
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "저장하지 못했습니다.");
+      }));
+      for (const field of ["currentPassword", "newPassword", "passwordConfirm"]) {
+        const input = form.elements.namedItem(field);
+        if (input instanceof HTMLInputElement) input.value = "";
+      }
+      setMessage({ text: "프로필을 저장했어요." });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "저장하지 못했습니다.");
     } finally {
       setLoading(false);
     }
@@ -102,7 +120,7 @@ export default function SettingsPage() {
         </header>
         <form className={s.card} onSubmit={submit}>
           {error && <p className={s.error}>{error}</p>}
-          {message && <p className={s.success}>{message}</p>}
+
           <section className={s.avatarSection}>
             <div className={s.avatar}>
               {image ? (
@@ -120,6 +138,7 @@ export default function SettingsPage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  disabled={loading}
                   onClick={() => fileRef.current?.click()}
                 >
                   이미지 선택
@@ -128,6 +147,7 @@ export default function SettingsPage() {
                   <Button
                     type="button"
                     variant="ghost"
+                    disabled={loading}
                     onClick={() => setImage(null)}
                   >
                     삭제
@@ -216,6 +236,11 @@ export default function SettingsPage() {
             </Button>
           </footer>
         </form>
+        {message && (
+          <div className={toastStyles.toast} role="status">
+            <b>{message.text}</b>
+          </div>
+        )}
       </main>
     </div>
   );
