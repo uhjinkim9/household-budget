@@ -234,7 +234,7 @@ export default function Dashboard() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header className={s.top}>
+        <header className={`${s.top} page-heading`}>
           <div>
             <p>우리 가계의 오늘</p>
             <h1>{workspace.name}</h1>

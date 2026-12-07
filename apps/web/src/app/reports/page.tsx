@@ -86,7 +86,7 @@ export default function ReportsPage() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header className={s.header}>
+        <header className={`${s.header} page-heading`}>
           <div>
             <p>소비 분석</p>
             <h1>지출 리포트</h1>

@@ -106,12 +106,6 @@
 .list small {
   color: $muted;
 }
-.manage {
-  min-width: 140px;
-}
-.categoryManage {
-  min-width: 120px;
-}
 .empty {
   @include card;
   padding: 25px;
@@ -136,14 +130,13 @@
   }
   .manage,
   .categoryManage {
-    width: 100%;
+    max-width: 100%;
     order: 3;
   }
   .categoryManage {
     order: 4;
   }
   .deleteButton {
-    width: 100%;
     order: 5;
   }
 }

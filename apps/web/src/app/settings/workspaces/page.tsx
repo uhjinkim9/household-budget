@@ -108,7 +108,7 @@ export default function WorkspaceSettings() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header>
+        <header className="page-heading settings-heading">
           <p>마이페이지</p>
           <h1>가계 관리</h1>
           <span>

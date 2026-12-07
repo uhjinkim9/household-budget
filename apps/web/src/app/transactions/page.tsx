@@ -246,7 +246,7 @@ export default function TransactionsPage() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header className={s.header}>
+        <header className={`${s.header} page-heading`}>
           <div>
             <Link href="/home">← 대시보드</Link>
             <h1>{labels[filter]} 목록</h1>
@@ -360,11 +360,7 @@ export default function TransactionsPage() {
         </section>
 
         <section className={s.summary}>
-          <span>
-            {paymentMethodId
-              ? `${methods.find((method) => method.id === paymentMethodId)?.name ?? "선택한 결제 방법"} 전체 합계`
-              : `${labels[filter]} 전체 합계`}
-          </span>
+          <span>합계</span>
           <strong>{total.toLocaleString("ko-KR")}원</strong>
           <small>총 {visible.length}건</small>
         </section>

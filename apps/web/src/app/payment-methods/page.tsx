@@ -66,7 +66,7 @@ export default function PaymentMethodsPage() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header>
+        <header className="page-heading">
           <div>
             <p>자산 관리</p>
             <h1>카드·현금 관리</h1>

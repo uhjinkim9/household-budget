@@ -113,7 +113,7 @@ export default function SettingsPage() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header>
+        <header className="page-heading settings-heading">
           <p>환경설정</p>
           <h1>내 프로필</h1>
           <span>계정 정보와 프로필 이미지를 관리하세요.</span>
