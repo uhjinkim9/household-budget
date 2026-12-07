@@ -17,13 +17,10 @@ main > .page-heading h1 {
 main > .page-heading > div > p:first-child,
 main > .page-heading > p:first-child {
   margin: 0 0 5px;
+  color: $muted;
   font-size: 13px;
+  font-weight: 400;
   line-height: 1.4;
-}
-
-main > .page-heading > div > a:first-child {
-  display: inline-block;
-  margin-bottom: 8px;
 }
 
 @media (max-width: 850px) {

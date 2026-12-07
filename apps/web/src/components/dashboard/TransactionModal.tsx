@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import type {
   PaymentMethod,
   Transaction,
@@ -65,6 +65,11 @@ export function TransactionModal({
   initialCopyMode?: boolean;
 }) {
   const activeType = transaction?.type ?? type;
+  const focusTitleOnDesktop = useCallback((input: HTMLInputElement | null) => {
+    if (input && !window.matchMedia("(max-width: 600px), (pointer: coarse)").matches) {
+      input.focus({ preventScroll: true });
+    }
+  }, []);
   const [loading, setLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copying, setCopying] = useState(initialCopyMode);
@@ -213,7 +218,7 @@ export function TransactionModal({
               placeholder={
                 activeType === "BALANCE" ? "통장 예산" : "무엇에 사용했나요?"
               }
-              autoFocus
+              ref={focusTitleOnDesktop}
               disabled={readOnly}
             />
           </FormField>

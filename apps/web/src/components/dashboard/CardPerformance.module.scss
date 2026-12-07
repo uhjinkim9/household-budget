@@ -82,15 +82,52 @@
   color: $green;
 }
 @media (max-width: 560px) {
-  .panel { padding: 20px 18px; }
-  .panel h2 { font-size: 20px; }
+  .panel {
+    padding: 20px 18px;
+  }
+  .panel h2 {
+    font-size: 20px;
+  }
   .panel p,
   .panel header a,
   .info span,
-  .info small { font-size: 14px; }
-  .panel header a { min-height: 44px; display: flex; align-items: center; }
-  .list article { gap: 11px; padding: 17px 0; }
-  .cardIcon { width: 44px; height: 44px; }
-  .info em { font-size: 16px; font-weight: 700; }
-  .list article > strong { font-size: 16px; }
+  .info small {
+    font-size: 14px;
+  }
+  .panel header a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .list article {
+    gap: 11px;
+    padding: 17px 0;
+  }
+  .cardIcon {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .info {
+    min-width: 0;
+  }
+  .info > div:first-child {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+  .info > div:first-child b {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .info > div:first-child span {
+    white-space: nowrap;
+  }
+  .info em {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .list article > strong {
+    font-size: 16px;
+  }
 }

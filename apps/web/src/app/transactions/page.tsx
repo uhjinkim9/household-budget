@@ -248,7 +248,7 @@ export default function TransactionsPage() {
       <main>
         <header className={`${s.header} page-heading`}>
           <div>
-            <Link href="/home">← 대시보드</Link>
+            <p>가계 기록</p>
             <h1>{labels[filter]} 목록</h1>
             <p>{range.label}에 등록된 내역을 확인하세요.</p>
           </div>
