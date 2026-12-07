@@ -6,7 +6,7 @@ import { Providers } from "./providers";
 const environmentPrefix = process.env.NODE_ENV === "production" ? "" : "[DEV] ";
 
 export const metadata: Metadata = {
-  title: `${environmentPrefix}Mercury Lab Household Budget Manager`,
+  title: `${environmentPrefix}씀씀이표`,
   description: "우리 가계의 흐름을 한눈에",
   icons: {
     icon: "/household-budget-mercury-lab.png",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
       type: "image/png",
     },
   },
-  appleWebApp: { capable: true, title: "공유 가계부" },
+  appleWebApp: { capable: true, title: "씀씀이표" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

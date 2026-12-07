@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "공유 가계부",
-    short_name: "공유 가계부",
+    name: "씀씀이표",
+    short_name: "씀씀이표",
     description: "우리 가계의 흐름을 한눈에",
     lang: "ko",
     start_url: "/",

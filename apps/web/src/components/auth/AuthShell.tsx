@@ -17,7 +17,7 @@ export function AuthShell({
       <section className={s.visual}>
         <Link href="/" className={s.brand}>
           <i>M</i>
-          <span>Mercury Lab Household Budget Manager</span>
+          <span>씀씀이표</span>
         </Link>
         <div className={s.copy}>
           <small>우리 집 돈의 흐름을 한눈에</small>

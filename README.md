@@ -1,4 +1,4 @@
-# Mercury Lab Household Budget Manager
+# 씀씀이표
 
 가계(워크스페이스)별로 거래, 정기 지출, 예산, 결제 수단과 카드 실적을 관리하는 모노레포입니다.
 
