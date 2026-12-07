@@ -10,9 +10,13 @@ export const metadata: Metadata = {
   description: "우리 가계의 흐름을 한눈에",
   icons: {
     icon: "/household-budget-mercury-lab.png",
-    apple: { url: "/pwa-icon/180", sizes: "180x180", type: "image/png" },
+    apple: {
+      url: "/pwa-icon/180?v=calculator",
+      sizes: "180x180",
+      type: "image/png",
+    },
   },
-  appleWebApp: { capable: true, title: "가계부" },
+  appleWebApp: { capable: true, title: "공유 가계부" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

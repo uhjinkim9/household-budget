@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 export const dynamic = "force-static";
@@ -15,11 +17,16 @@ export async function GET(
     return new Response(null, { status: 404 });
   }
   const pixels = Number(size);
+  const icon = await readFile(
+    join(process.cwd(), "public", "household-budget-mercury-lab.png"),
+  );
   return new ImageResponse(
-    <svg width={pixels} height={pixels} viewBox="0 0 64 64">
-      <rect width="64" height="64" rx="18" fill="#f1bf65" />
-      <path d="M16 45V19h7l9 14 9-14h7v26h-7V30l-9 13-9-13v15z" fill="#173d2d" />
-    </svg>,
+    <img
+      src={`data:image/png;base64,${icon.toString("base64")}`}
+      width={pixels}
+      height={pixels}
+      alt=""
+    />,
     { width: pixels, height: pixels },
   );
 }
