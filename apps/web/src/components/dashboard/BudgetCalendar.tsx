@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   KoreanCalendar,
   type CalendarEvent,
@@ -26,6 +26,7 @@ export function BudgetCalendar({
   view,
   onViewChange,
   onCreate,
+  onChooseRecord,
   onSelect,
   onDuplicate,
   onDuplicateNote,
@@ -39,6 +40,7 @@ export function BudgetCalendar({
   view: CalendarView;
   onViewChange: (view: CalendarView) => void;
   onCreate: (type: TransactionType, date: string) => void;
+  onChooseRecord: (date: string) => void;
   onSelect: (transaction: Transaction) => void;
   onDuplicate: (transaction: Transaction, date: string) => void;
   onDuplicateNote: (note: DailyNote, date: string) => void;
@@ -48,7 +50,29 @@ export function BudgetCalendar({
   onCreateNote: (date: string) => void;
   onSelectNote: (note: DailyNote) => void;
 }) {
-  const [mobileCreateDate, setMobileCreateDate] = useState<string | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    // The calendar package does not expose mobile panel labels as props.
+    function updateMobileLabels() {
+      const create = panel?.querySelector(".kc-mobile-panel__new");
+      if (create?.textContent?.includes("새 일정 등록")) {
+        create.textContent = "＋ 새 지출 기록";
+      }
+      const empty = panel?.querySelector(".kc-mobile-panel__empty");
+      if (empty?.textContent?.trim() === "일정이 없습니다.") {
+        empty.textContent = "기록된 내역이 없어요.";
+      }
+    }
+
+    const observer = new MutationObserver(updateMobileLabels);
+    observer.observe(panel, { childList: true, subtree: true });
+    updateMobileLabels();
+    return () => observer.disconnect();
+  }, []);
   const [duplicatePicker, setDuplicatePicker] = useState<{
     date: string;
     events: CalendarEvent[];
@@ -95,7 +119,7 @@ export function BudgetCalendar({
 
   function dropdownAction(payload: DropdownActionPayload) {
     if (payload.action === "create") {
-      setMobileCreateDate(payload.date);
+      onChooseRecord(payload.date);
       return;
     }
     if (!payload.event) return;
@@ -194,7 +218,7 @@ export function BudgetCalendar({
   }
 
   return (
-    <section className={s.panel}>
+    <section className={s.panel} ref={panelRef}>
       <KoreanCalendar
         view={view}
         events={events}
@@ -210,53 +234,6 @@ export function BudgetCalendar({
         renderDropdown={menu}
         fetchHolidays={api.holidays}
       />
-      <Modal
-        open={Boolean(mobileCreateDate)}
-        title="기록 유형 선택"
-        onClose={() => setMobileCreateDate(null)}
-      >
-        <div className={s.mobileCreateOptions}>
-          {(
-            [
-              ["BALANCE", "예산", "현재 가진 금액을 기록해요"],
-              ["FIXED", "정기 지출", "매월 반복되는 지출을 기록해요"],
-              ["VARIABLE", "일반 지출", "한 번 발생한 지출을 기록해요"],
-            ] as [TransactionType, string, string][]
-          ).map(([type, label, hint]) => (
-            <Button
-              type="button"
-              variant="ghost"
-              key={type}
-              onClick={() => {
-                onCreate(type, mobileCreateDate!);
-                setMobileCreateDate(null);
-              }}
-            >
-              <span>
-                <b>{label}</b>
-                <small>{hint}</small>
-              </span>
-            </Button>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              const existing = notes.find(
-                (note) => note.date === mobileCreateDate,
-              );
-              if (existing) onSelectNote(existing);
-              else onCreateNote(mobileCreateDate!);
-              setMobileCreateDate(null);
-            }}
-          >
-            <span>
-              <b>메모/일기</b>
-              <small>그날의 소비 소회를 남겨요</small>
-            </span>
-          </Button>
-        </div>
-      </Modal>
       <Modal
         open={Boolean(duplicatePicker)}
         title="복제할 내역 선택"

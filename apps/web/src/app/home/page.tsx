@@ -8,7 +8,7 @@ import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { BudgetBreakdownModal } from "@/components/dashboard/BudgetBreakdownModal";
 import { CardPerformance } from "@/components/dashboard/CardPerformance";
 import { BudgetCalendar } from "@/components/dashboard/BudgetCalendar";
-import { CreateMenu } from "@/components/dashboard/CreateMenu";
+import { CreateMenu, RecordTypeSheet } from "@/components/dashboard/CreateMenu";
 import { TransactionModal } from "@/components/dashboard/TransactionModal";
 import { DailyNoteModal } from "@/components/dashboard/DailyNoteModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -93,6 +93,7 @@ export default function Dashboard() {
     >(null),
     [calendarDeleteLoading, setCalendarDeleteLoading] = useState(false);
   const [budgetBreakdownOpen, setBudgetBreakdownOpen] = useState(false);
+  const [recordDate, setRecordDate] = useState<string | null>(null);
   const [createdTransaction, setCreatedTransaction] = useState<Transaction | null>(null);
   const monthlyItems = useMemo(() => {
     const occursThisMonth = (item: Transaction) =>
@@ -239,7 +240,10 @@ export default function Dashboard() {
             <h1>{workspace.name}</h1>
           </div>
           <div className={s.topActions}>
-            <CreateMenu onSelect={start} />
+            <CreateMenu
+              onSelect={start}
+              onChooseRecord={() => setRecordDate(toLocalDateString())}
+            />
           </div>
         </header>
         <SummaryCards
@@ -262,6 +266,7 @@ export default function Dashboard() {
             view={view}
             onViewChange={setView}
             onCreate={start}
+            onChooseRecord={setRecordDate}
             onSelect={(transaction) => {
               setSelected(transaction);
               setCopyMode(false);
@@ -304,6 +309,20 @@ export default function Dashboard() {
           </aside>
         </div>
       </main>
+      <RecordTypeSheet
+        open={recordDate !== null}
+        onClose={() => setRecordDate(null)}
+        onSelect={(type) => {
+          if (!recordDate) return;
+          setRecordDate(null);
+          start(type, recordDate);
+        }}
+        onNote={() => {
+          if (!recordDate) return;
+          setRecordDate(null);
+          startNote(recordDate, notes.find((note) => note.date === recordDate));
+        }}
+      />
       <TransactionModal
         key={`${selected?.id ?? `${type}-${date}`}-${copyMode ? "copy" : "edit"}`}
         type={type}

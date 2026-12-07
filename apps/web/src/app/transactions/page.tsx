@@ -271,6 +271,7 @@ export default function TransactionsPage() {
 
         <section className={s.rangePanel}>
           <Select
+            className={s.paymentFilter}
             options={[
               { value: "", label: "전체 결제 방법" },
               ...methods.map((method) => ({
@@ -285,14 +286,14 @@ export default function TransactionsPage() {
             aria-label="결제 방법별 조회"
           />
           <Select
+            className={s.rangeMode}
             options={rangeOptions}
             value={rangeMode}
             onValueChange={(value) => setRangeMode(value as RangeMode)}
             tone="light"
-            width={150}
             aria-label="조회 기간 단위"
           />
-          <div className={s.rangeInputs}>
+          <div className={`${s.rangeInputs} ${rangeMode === "CUSTOM" ? s.customRange : ""}`}>
             {rangeMode === "DAY" && (
               <Input
                 type="date"

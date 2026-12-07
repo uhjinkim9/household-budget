@@ -152,6 +152,7 @@ function CustomSelect({
           className={s.menu}
           role="listbox"
           style={{
+            width: "var(--select-menu-width, max(100%, 220px))",
             maxWidth: "calc(100vw - 24px)",
             transform: `translateX(${menuOffset}px)`,
           }}
