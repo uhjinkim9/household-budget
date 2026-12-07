@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WorkspaceSettingsModal } from "@/components/workspaces/WorkspaceSettingsModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { CreateWorkspaceModal } from "@/components/workspaces/CreateWorkspaceModal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { api, type Workspace } from "@/lib/api";
@@ -15,6 +16,7 @@ export default function WorkspaceSettings() {
     qc = useQueryClient(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
+    [creating, setCreating] = useState(false),
     [selected, setSelected] = useState<Workspace | null>(null),
     [settingsTab, setSettingsTab] = useState<
       "general" | "members" | "invites" | "categories"
@@ -36,23 +38,6 @@ export default function WorkspaceSettings() {
   ) {
     setSettingsTab(tab);
     setSelected(workspace);
-  }
-  async function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget,
-      name = String(new FormData(form).get("name"));
-    setBusy("create");
-    setError("");
-    try {
-      const workspace = await api.createWorkspace(name);
-      api.setActiveWorkspace(workspace.id);
-      form.reset();
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "가계를 만들지 못했습니다.");
-    } finally {
-      setBusy("");
-    }
   }
   async function join(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -117,19 +102,11 @@ export default function WorkspaceSettings() {
         </header>
         {error && <p className={s.error}>{error}</p>}
         <div className={s.createGrid}>
-          <form onSubmit={create}>
+          <section className={s.createCard}>
             <b>새 가계 만들기</b>
-            <p>새로운 가계 공간을 추가합니다.</p>
-            <div>
-              <Input
-                name="name"
-                minLength={2}
-                placeholder="가계 이름"
-                required
-              />
-              <Button disabled={busy === "create"}>생성</Button>
-            </div>
-          </form>
+            <p>카테고리와 카드·현금을 확인하고 가계를 만들어요.</p>
+            <Button onClick={() => setCreating(true)}>가계 만들기</Button>
+          </section>
           <form onSubmit={join}>
             <b>초대 코드로 참여</b>
             <p>전달받은 코드로 기존 가계에 참여합니다.</p>
@@ -226,6 +203,17 @@ export default function WorkspaceSettings() {
           )}
         </section>
       </main>
+      {creating && (
+        <CreateWorkspaceModal
+          onClose={() => setCreating(false)}
+          onCreated={(workspace) => {
+            api.setActiveWorkspace(workspace.id);
+            qc.setQueryData(["active-workspace"], workspace);
+            setCreating(false);
+            void refresh();
+          }}
+        />
+      )}
       <WorkspaceSettingsModal
         key={`${selected?.id ?? "closed"}-${settingsTab}`}
         workspace={selected}

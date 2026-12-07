@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { CreateWorkspaceModal } from "@/components/workspaces/CreateWorkspaceModal";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
@@ -15,7 +16,8 @@ export default function WorkspaceOnboarding() {
     [mode, setMode] = useState<"create" | "join">("create"),
     [canLinkExisting, setCanLinkExisting] = useState(false),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(false),
+    [creating, setCreating] = useState(false);
   useEffect(() => {
     profileApi
       .get()
@@ -28,12 +30,9 @@ export default function WorkspaceOnboarding() {
     setLoading(true);
     const data = new FormData(e.currentTarget);
     try {
-      const workspace =
-        mode === "create"
-          ? await api.createWorkspace(String(data.get("name")))
-          : await api.joinWorkspace(
-              String(data.get("code")).trim().toUpperCase(),
-            );
+      const workspace = await api.joinWorkspace(
+        String(data.get("code")).trim().toUpperCase(),
+      );
       api.setActiveWorkspace(workspace.id);
       qc.setQueryData(["active-workspace"], workspace);
       await qc.invalidateQueries({ queryKey: ["workspaces"] });
@@ -69,42 +68,32 @@ export default function WorkspaceOnboarding() {
             초대 코드로 참여
           </button>
         </div>
-        <form onSubmit={submit}>
-          {error && <p className={s.error}>{error}</p>}
-          {mode === "create" ? (
-            <FormField
-              label="가계 이름"
-              hint="나중에 가계 관리에서 변경할 수 있어요."
-            >
-              <Input
-                name="name"
-                minLength={2}
-                maxLength={100}
-                placeholder="예: 우리 집 가계부"
-                required
-                autoFocus
-              />
-            </FormField>
-          ) : (
+        {mode === "create" ? (
+          <Button block onClick={() => setCreating(true)}>가계 만들기</Button>
+        ) : (
+          <form onSubmit={submit}>
+            {error && <p className={s.error}>{error}</p>}
             <FormField label="초대 코드">
-              <Input
-                name="code"
-                minLength={4}
-                maxLength={20}
-                placeholder="전달받은 초대 코드를 입력하세요"
-                required
-                autoFocus
-              />
+              <Input name="code" minLength={4} maxLength={20}
+                placeholder="전달받은 초대 코드를 입력하세요" required autoFocus />
             </FormField>
-          )}
-          <Button block disabled={loading}>
-            {loading
-              ? "준비하는 중…"
-              : mode === "create"
-                ? "가계 만들고 시작하기"
-                : "가계에 참여하기"}
-          </Button>
-        </form>
+            <Button block disabled={loading}>
+              {loading ? "준비하는 중…" : "가계에 참여하기"}
+            </Button>
+          </form>
+        )}
+        {creating && (
+          <CreateWorkspaceModal
+            onClose={() => setCreating(false)}
+            onCreated={(workspace) => {
+              api.setActiveWorkspace(workspace.id);
+              qc.setQueryData(["active-workspace"], workspace);
+              void qc.invalidateQueries({ queryKey: ["workspaces"] });
+              setCreating(false);
+              router.replace("/home");
+            }}
+          />
+        )}
         {canLinkExisting && (
           <div className={s.existingAccount}>
             <span>기존 가계부 계정이 있나요?</span>

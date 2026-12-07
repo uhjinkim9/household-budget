@@ -10,13 +10,19 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsHexColor,
   IsEnum,
   IsOptional,
   IsString,
   MinLength,
+  MaxLength,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
+import { PaymentMethodType } from "../entities/payment-method.entity";
 import { AuthUser } from "../auth/auth-user.decorator";
 import { WorkspaceService } from "./workspace.service";
 import { WorkspaceRole } from "../entities/workspace.entity";
@@ -27,8 +33,21 @@ class CodeDto {
   @IsString() code!: string;
 }
 class CategoryDto {
-  @IsString() @MinLength(1) name!: string;
+  @IsString() @MinLength(1) @MaxLength(50) name!: string;
   @IsHexColor() color!: string;
+}
+class InitialPaymentMethodDto {
+  @IsString() @MinLength(1) @MaxLength(100) name!: string;
+  @IsEnum(PaymentMethodType) type!: PaymentMethodType;
+}
+class CreateWorkspaceDto extends NameDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(100)
+  @ValidateNested({ each: true }) @Type(() => CategoryDto)
+  categories?: CategoryDto[];
+
+  @IsOptional() @IsArray() @ArrayMaxSize(100)
+  @ValidateNested({ each: true }) @Type(() => InitialPaymentMethodDto)
+  paymentMethods?: InitialPaymentMethodDto[];
 }
 class UpdateCategoryDto {
   @IsOptional() @IsString() @MinLength(1) name?: string;
@@ -45,8 +64,11 @@ export class WorkspaceController {
   @Get() list(@AuthUser() u: { id: string }) {
     return this.s.list(u.id);
   }
-  @Post() create(@AuthUser() u: { id: string }, @Body() d: NameDto) {
-    return this.s.create(u.id, d.name);
+  @Get("creation-defaults") creationDefaults() {
+    return this.s.creationDefaults();
+  }
+  @Post() create(@AuthUser() u: { id: string }, @Body() d: CreateWorkspaceDto) {
+    return this.s.create(u.id, d.name, d.categories ?? undefined, d.paymentMethods ?? undefined);
   }
   @Post("join") join(@AuthUser() u: { id: string }, @Body() d: CodeDto) {
     return this.s.join(u.id, d.code);

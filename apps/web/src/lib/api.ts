@@ -9,6 +9,11 @@ export interface Workspace {
   role: "OWNER" | "MEMBER" | "VIEWER";
 }
 
+export interface WorkspaceSetup {
+  categories: { name: string; color: string }[];
+  paymentMethods: Pick<PaymentMethod, "name" | "type">[];
+}
+
 export interface Holiday {
   date: string;
   name: string;
@@ -68,10 +73,12 @@ export const api = {
   getOrCreateWorkspace: requireActiveWorkspace,
   setActiveWorkspace: (id: string) =>
     localStorage.setItem(ACTIVE_WORKSPACE_KEY, id),
-  createWorkspace: (name: string) =>
+  workspaceCreationDefaults: () =>
+    request<WorkspaceSetup["categories"]>("/workspaces/creation-defaults"),
+  createWorkspace: (name: string, setup?: WorkspaceSetup) =>
     request<Workspace>("/workspaces", {
       method: "POST",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, ...setup }),
     }),
   updateWorkspace: (id: string, name: string) =>
     request<Workspace>(`/workspaces/${id}`, {

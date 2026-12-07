@@ -37,7 +37,8 @@
   grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
-.createGrid form {
+.createGrid form,
+.createCard {
   @include card;
   padding: 20px;
 }

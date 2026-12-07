@@ -13,6 +13,7 @@ import {
   WorkspaceRole,
 } from "../entities/workspace.entity";
 import { WorkspaceCategory } from "../entities/workspace-category.entity";
+import { PaymentMethod, PaymentMethodType } from "../entities/payment-method.entity";
 import { DailyNote } from "../entities/daily-note.entity";
 import { DiscordWebhook } from "../entities/discord-webhook.entity";
 import { CardPaymentNotification } from "../entities/card-payment-notification.entity";
@@ -55,7 +56,26 @@ export class WorkspaceService {
       .orderBy("w.created_at", "ASC")
       .getRawMany();
   }
-  async create(userId: string, name: string) {
+  creationDefaults() {
+    return DEFAULT_CATEGORIES.map(([name, color]) => ({ name, color }));
+  }
+  async create(
+    userId: string,
+    name: string,
+    categories = this.creationDefaults(),
+    paymentMethods: { name: string; type: PaymentMethodType }[] = [],
+  ) {
+    name = name.trim();
+    const names = categories.map((category) => category.name.trim());
+    if (name.length < 2 || name.length > 100) {
+      throw new BadRequestException("가계 이름은 2~100자로 입력해주세요.");
+    }
+    if (!names.length || names.some((value) => !value) || new Set(names).size !== names.length) {
+      throw new BadRequestException("카테고리 이름을 비워 두거나 중복해서 입력할 수 없어요.");
+    }
+    if (paymentMethods.some((method) => !method.name.trim())) {
+      throw new BadRequestException("결제 수단 이름을 입력해주세요.");
+    }
     return this.db.transaction(async (em) => {
       const w = await em.save(
         Workspace,
@@ -71,15 +91,18 @@ export class WorkspaceService {
       );
       await em.save(
         WorkspaceCategory,
-        DEFAULT_CATEGORIES.map(([category, color], index) =>
+        categories.map(({ color }, index) =>
           em.create(WorkspaceCategory, {
             workspaceId: w.id,
-            name: category,
+            name: names[index],
             color,
             sortOrder: index,
           }),
         ),
       );
+      await em.save(PaymentMethod, paymentMethods.map(({ name, type }) =>
+        em.create(PaymentMethod, { workspaceId: w.id, name: name.trim(), type }),
+      ));
       return { ...w, role: WorkspaceRole.OWNER };
     });
   }
