@@ -5,6 +5,7 @@ import { Transaction, TransactionType } from "../entities/transaction.entity";
 import { TransactionFoodItem } from "../entities/transaction-food-item.entity";
 import { NotificationPublisher } from "../notifications/notification-publisher";
 import { PaymentMethod, PaymentMethodType } from "../entities/payment-method.entity";
+import { recordActivity } from "../monitoring/record-activity";
 
 @Injectable()
 export class TransactionService {
@@ -74,7 +75,7 @@ export class TransactionService {
       );
   }
 
-  async create(data: TransactionWriteData) {
+  async create(data: TransactionWriteData, userId: string) {
     await this.validateBalanceAdjustment(data);
     const { foodItems = [], ...transactionData } = data;
     const transaction = await this.dataSource.transaction(async (manager) => {
@@ -95,6 +96,7 @@ export class TransactionService {
           ),
         );
       }
+      await recordActivity(manager, userId, saved.createdAt);
       return manager.findOneOrFail(Transaction, {
         where: { id: saved.id },
         relations: { foodItems: true },
@@ -104,12 +106,13 @@ export class TransactionService {
     return transaction;
   }
 
-  async update(id: string, workspaceId: string, data: TransactionWriteData) {
+  async update(id: string, workspaceId: string, data: TransactionWriteData, userId: string) {
     await this.validateBalanceAdjustment(data);
     const { foodItems = [], ...transactionData } = data;
     return this.dataSource.transaction(async (manager) => {
       const item = await manager.findOneBy(Transaction, { id, workspaceId });
       if (!item) throw new NotFoundException();
+      const previousUpdate = item.updatedAt.getTime();
       Object.assign(item, transactionData, { id, workspaceId });
       await manager.save(Transaction, item);
       await manager.delete(TransactionFoodItem, { transactionId: id });
@@ -126,6 +129,11 @@ export class TransactionService {
           ),
         );
       }
+      await recordActivity(
+        manager,
+        userId,
+        item.updatedAt.getTime() === previousUpdate ? undefined : item.updatedAt,
+      );
       return manager.findOneOrFail(Transaction, {
         where: { id, workspaceId },
         relations: { foodItems: true },

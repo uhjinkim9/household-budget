@@ -13,6 +13,9 @@ import { HolidayModule } from "./holidays/holiday.module";
 import { HealthController } from "./health.controller";
 import { DailyNoteModule } from "./daily-notes/daily-note.module";
 import { NotificationModule } from "./notifications/notification.module";
+import { MonitoringModule } from "./monitoring/monitoring.module";
+import { CreateMercuryUsageActivity1796688000000 } from "./database/migrations/1796688000000-CreateMercuryUsageActivity";
+import { IndexMercuryUsage1796688000001 } from "./database/migrations/1796688000001-IndexMercuryUsage";
 import { DropNotificationImportTables1796438400000 } from "./database/migrations/1796438400000-DropNotificationImportTables";
 
 @Module({
@@ -28,7 +31,11 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
         type: "postgres",
         url: c.getOrThrow<string>("DATABASE_URL"),
         autoLoadEntities: true,
-        migrations: [DropNotificationImportTables1796438400000],
+        migrations: [
+          DropNotificationImportTables1796438400000,
+          CreateMercuryUsageActivity1796688000000,
+          IndexMercuryUsage1796688000001,
+        ],
         synchronize:
           c.get<string>("DB_SYNCHRONIZE", "false") === "true" &&
           c.get("NODE_ENV") !== "production",
@@ -48,6 +55,7 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
     HolidayModule,
     DailyNoteModule,
     NotificationModule,
+    MonitoringModule,
   ],
 })
 export class AppModule {}

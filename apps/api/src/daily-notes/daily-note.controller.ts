@@ -60,7 +60,7 @@ export class DailyNoteController {
     @Body() dto: SaveNoteDto,
   ) {
     await this.access.assertEditor(user.id, dto.workspaceId);
-    return this.notes.update(id, dto.workspaceId, dto.date, dto.content);
+    return this.notes.update(id, dto.workspaceId, dto.date, dto.content, user.id);
   }
 
   @Delete(":id")

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Between, Repository } from "typeorm";
 import { DailyNote } from "../entities/daily-note.entity";
+import { recordActivity } from "../monitoring/record-activity";
 
 @Injectable()
 export class DailyNoteService {
@@ -26,24 +27,38 @@ export class DailyNoteService {
     const existing = await this.notes.findOneBy({ workspaceId, date });
     if (existing) {
       existing.content = content.trim();
-      return this.notes.save(existing);
+      return this.saveActivity(existing, userId);
     }
-    return this.notes.save(
+    return this.saveActivity(
       this.notes.create({
         workspaceId,
         date,
         content: content.trim(),
         createdBy: userId,
       }),
+      userId,
     );
   }
 
-  async update(id: string, workspaceId: string, date: string, content: string) {
+  async update(id: string, workspaceId: string, date: string, content: string, userId: string) {
     const note = await this.notes.findOneBy({ id, workspaceId });
     if (!note) throw new NotFoundException();
     note.date = date;
     note.content = content.trim();
-    return this.notes.save(note);
+    return this.saveActivity(note, userId);
+  }
+
+  private saveActivity(note: DailyNote, userId: string) {
+    return this.notes.manager.transaction(async (manager) => {
+      const previousUpdate = note.updatedAt?.getTime();
+      const saved = await manager.save(note);
+      await recordActivity(
+        manager,
+        userId,
+        saved.updatedAt.getTime() === previousUpdate ? undefined : saved.updatedAt,
+      );
+      return saved;
+    });
   }
 
   async remove(id: string, workspaceId: string) {

@@ -15,6 +15,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { AuthUser } from "../auth/auth-user.decorator";
 import { WorkspaceAccessService } from "../workspaces/workspace-access.service";
+import { recordActivity } from "../monitoring/record-activity";
 import {
   PaymentMethod,
   PaymentMethodType,
@@ -58,7 +59,7 @@ export class PaymentMethodController {
     @Body() d: PaymentMethodDto,
   ) {
     await this.access.assertOwner(user.id, d.workspaceId);
-    return this.r.save(this.r.create(this.normalize(d)));
+    return this.saveActivity(this.r.create(this.normalize(d)), user.id);
   }
   @Patch(":id") async update(
     @AuthUser() user: { id: string },
@@ -69,7 +70,14 @@ export class PaymentMethodController {
     const item = await this.r.findOneBy({ id, workspaceId: d.workspaceId });
     if (!item) throw new NotFoundException();
     Object.assign(item, this.normalize(d));
-    return this.r.save(item);
+    return this.saveActivity(item, user.id);
+  }
+  private saveActivity(item: PaymentMethod, userId: string) {
+    return this.r.manager.transaction(async (manager) => {
+      const saved = await manager.save(item);
+      await recordActivity(manager, userId);
+      return saved;
+    });
   }
   @Delete(":id") async remove(
     @AuthUser() user: { id: string },

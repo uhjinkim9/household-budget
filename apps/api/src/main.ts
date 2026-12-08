@@ -1,11 +1,13 @@
-import { ValidationPipe } from "@nestjs/common";
+import { RequestMethod, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix("api");
+  app.setGlobalPrefix("api", {
+    exclude: [{ path: "monitoring/v1/usage", method: RequestMethod.GET }],
+  });
   app.enableCors({
     origin: process.env.WEB_URL ?? "http://localhost:3000",
     credentials: true,

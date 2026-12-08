@@ -13,6 +13,7 @@ import {
   WorkspaceRole,
 } from "../entities/workspace.entity";
 import { WorkspaceCategory } from "../entities/workspace-category.entity";
+import { recordActivity } from "../monitoring/record-activity";
 import { PaymentMethod, PaymentMethodType } from "../entities/payment-method.entity";
 import { DailyNote } from "../entities/daily-note.entity";
 import { DiscordWebhook } from "../entities/discord-webhook.entity";
@@ -103,6 +104,7 @@ export class WorkspaceService {
       await em.save(PaymentMethod, paymentMethods.map(({ name, type }) =>
         em.create(PaymentMethod, { workspaceId: w.id, name: name.trim(), type }),
       ));
+      await recordActivity(em, userId);
       return { ...w, role: WorkspaceRole.OWNER };
     });
   }
@@ -194,14 +196,16 @@ export class WorkspaceService {
   ) {
     await this.assertOwner(userId, workspaceId);
     const count = await this.c.countBy({ workspaceId });
-    return this.c.save(
-      this.c.create({
+    return this.db.transaction(async (manager) => {
+      const category = await manager.save(this.c.create({
         workspaceId,
         name: name.trim(),
         color,
         sortOrder: count,
-      }),
-    );
+      }));
+      await recordActivity(manager, userId, category.createdAt);
+      return category;
+    });
   }
   async updateCategory(
     userId: string,
@@ -215,7 +219,11 @@ export class WorkspaceService {
     if (data.name !== undefined) category.name = data.name.trim();
     if (data.color !== undefined) category.color = data.color;
     if (data.isActive !== undefined) category.isActive = data.isActive;
-    return this.c.save(category);
+    return this.db.transaction(async (manager) => {
+      const saved = await manager.save(category);
+      await recordActivity(manager, userId);
+      return saved;
+    });
   }
   async removeCategory(userId: string, workspaceId: string, id: string) {
     await this.assertOwner(userId, workspaceId);

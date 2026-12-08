@@ -149,7 +149,7 @@ export class TransactionController {
           ? (dto.balanceMode ?? BalanceMode.CUMULATIVE)
           : null,
       amount: String(dto.amount),
-    });
+    }, user.id);
   }
 
   @Patch(":id")
@@ -169,7 +169,7 @@ export class TransactionController {
           ? (dto.balanceMode ?? BalanceMode.CUMULATIVE)
           : null,
       amount: String(dto.amount),
-    });
+    }, user.id);
   }
 
   @Delete(":id")

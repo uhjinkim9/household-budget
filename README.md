@@ -44,6 +44,32 @@
 
 ## 배포
 
+### Curation Space 운영 모니터링
+
+클러스터 내부 API Service에 `GET /monitoring/v1/usage?days=30&to=2026-12-08`로 요청합니다. 이 경로는 일반 API의 `/api` 접두사 없이 제공됩니다. `days`는 1~90일(기본 30), `to`는 포함할 마지막 날짜(기본 KST 오늘)입니다.
+
+```http
+GET /monitoring/v1/usage?days=1&to=2026-12-08
+X-Mercury-Curation-Key: <shared-secret>
+```
+
+```json
+{
+  "generatedAt": "2026-12-08T00:00:00.000Z",
+  "timezone": "Asia/Seoul",
+  "range": { "startDate": "2026-12-08", "endDate": "2026-12-08", "days": 1 },
+  "totals": { "registeredUsers": 120, "activeUsers": 8 },
+  "daily": [{ "date": "2026-12-08", "activeUsers": 8, "newUsers": 1 }]
+}
+```
+
+- `registeredUsers`는 현재 로컬 계정이 존재하고 Mercury 연결이 완료된 전체 사용자 수입니다. `newUsers`는 이 사용자들의 최초 서비스 동기화 기록(`user_identity_links.created_at`)을 KST 일자별로 집계합니다.
+- `activeUsers`는 연결된 Mercury 사용자 중 거래(예산 포함), 카테고리, 메모, 결제 수단을 생성·수정하거나 가계를 생성한 고유 사용자 수입니다. 기록에 입력한 날짜 대신 API 저장 시각을 사용합니다. 일별 집계는 같은 날 한 번, 전체 집계는 조회 기간에 한 번만 셉니다. 활동 없는 날짜도 0으로 표시합니다.
+- 활동 집계는 설치 이후부터 누적됩니다. 기존 기록에는 실제 수정자를 복원할 정보가 없어 과거 활동은 채우지 않습니다. 미연결 legacy·device 사용자, 조회 및 삭제 작업은 활동에 포함하지 않습니다.
+- 서버에 `MERCURY_CURATION_MONITORING_API_KEY`가 미설정이면 503, 요청 키가 누락되거나 틀리면 401입니다. 응답은 집계값만 포함합니다. Curation Space는 같은 값을 별도 Secret으로 보관합니다.
+
+### 이미지 빌드와 배포
+
 프론트엔드와 API는 독립 이미지로 빌드되며 동일한 릴리스 태그로 함께 배포됩니다.
 
 ```bash
