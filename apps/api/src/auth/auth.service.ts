@@ -15,6 +15,7 @@ import { DataSource, LessThan, Repository } from "typeorm";
 import { EmailVerification } from "../entities/email-verification.entity";
 import { RefreshSession } from "../entities/refresh-session.entity";
 import { User } from "../entities/user.entity";
+import { AccessHistoryService } from "../access-history/access-history.service";
 import { MailDispatcher } from "../mail/mail-dispatcher";
 
 const EXPIRES_MINUTES = 5;
@@ -33,6 +34,7 @@ export class AuthService {
     private readonly mail: MailDispatcher,
     private readonly db: DataSource,
     private readonly config: ConfigService,
+    private readonly accessHistory: AccessHistoryService,
   ) {}
 
   async requestRegistration(email: string, password: string, name: string) {
@@ -206,36 +208,9 @@ export class AuthService {
         tokenHash: this.hashToken(refreshToken),
         expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
       });
-      await manager.query(
-        "INSERT INTO user_access_logs (user_id, event_type) VALUES ($1, 'LOGIN')",
-        [user.id],
-      );
+      await this.accessHistory.record(user.id, "LOGIN", manager);
     });
     return { refreshToken, response };
-  }
-
-  async recordAppOpen(userId: string) {
-    await this.db.query(
-      "INSERT INTO user_access_logs (user_id, event_type) VALUES ($1, 'APP_OPEN')",
-      [userId],
-    );
-  }
-
-  async listAccessHistory(
-    userId: string,
-    limit: number,
-    type?: "LOGIN" | "APP_OPEN",
-  ) {
-    const rows: { type: "LOGIN" | "APP_OPEN"; occurredAt: Date }[] =
-      await this.db.query(
-        `SELECT event_type AS type, occurred_at AS "occurredAt"
-         FROM user_access_logs
-         WHERE user_id = $1 AND ($3::varchar IS NULL OR event_type = $3)
-         ORDER BY occurred_at DESC, id DESC
-         LIMIT $2`,
-        [userId, limit, type ?? null],
-      );
-    return { items: rows.map(({ type, occurredAt }) => ({ type, occurredAt: occurredAt.toISOString() })) };
   }
 
   private accessResponse(user: User) {

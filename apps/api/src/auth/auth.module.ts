@@ -17,9 +17,11 @@ import { OidcTokenCryptoService } from "./oidc-token-crypto.service";
 import { MercuryIdentityService } from "./mercury-identity.service";
 import { AuthService } from "./auth.service";
 import { JwtStrategy } from "./jwt.strategy";
+import { AccessHistoryModule } from "../access-history/access-history.module";
 
 @Module({
   imports: [
+    AccessHistoryModule,
     TypeOrmModule.forFeature([
       User,
       EmailVerification,
