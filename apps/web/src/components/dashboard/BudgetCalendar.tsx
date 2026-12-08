@@ -9,6 +9,7 @@ import {
   type DropdownActionPayload,
 } from "calendar-mercury-lab";
 import { api } from "@/lib/api";
+import { occurrenceInMonth } from "@/lib/recurring-transaction";
 import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
@@ -51,6 +52,7 @@ export function BudgetCalendar({
   onSelectNote: (note: DailyNote) => void;
 }) {
   const panelRef = useRef<HTMLElement>(null);
+  const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -86,7 +88,8 @@ export function BudgetCalendar({
       }, new Map<string, Transaction>())
       .values(),
   ];
-  const transactionEvents: CalendarEvent[] = uniqueItems.map((item) => ({
+  const transactionEvents: CalendarEvent[] = uniqueItems.flatMap((item) => {
+    const event: CalendarEvent = {
     id: item.id,
     calendarId: item.type,
     title: `${item.title} · ${Number(item.amount).toLocaleString()}원`,
@@ -100,7 +103,15 @@ export function BudgetCalendar({
     recurrence: item.recurrenceRule
       ? { freq: item.recurrenceRule as "MONTHLY" }
       : undefined,
-  }));
+    };
+    if (item.type !== "FIXED" || item.recurrenceRule !== "MONTHLY") return [event];
+    return Array.from({ length: 36 }, (_, index) => {
+      const year = calendarYear - 1 + Math.floor(index / 12);
+      const month = String(index % 12 + 1).padStart(2, "0");
+      const date = occurrenceInMonth(item, `${year}-${month}-01`);
+      return date ? [{ ...event, id: `${item.id}_${date}`, start: date, end: date, recurrence: undefined }] : [];
+    }).flat();
+  });
   const noteEvents: CalendarEvent[] = notes.map((note) => ({
     id: `note:${note.id}`,
     calendarId: "NOTE",
@@ -114,7 +125,11 @@ export function BudgetCalendar({
 
   function findTransaction(event: CalendarEvent) {
     const originalId = event.id.split("_")[0];
-    return uniqueItems.find((item) => item.id === originalId);
+    const item = uniqueItems.find((item) => item.id === originalId);
+    if (item?.type === "FIXED" && item.recurrenceRule === "MONTHLY") {
+      return { ...item, seriesDate: item.date, date: event.start.slice(0, 10) };
+    }
+    return item;
   }
 
   function dropdownAction(payload: DropdownActionPayload) {
@@ -229,6 +244,7 @@ export function BudgetCalendar({
           { id: "NOTE", name: "메모", color: "#f4df9d" },
         ]}
         onViewChange={onViewChange}
+        onNavigate={(date) => setCalendarYear(Number(date.slice(0, 4)))}
         onEventClick={selectEvent}
         onDropdownAction={dropdownAction}
         renderDropdown={menu}

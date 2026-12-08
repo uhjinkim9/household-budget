@@ -20,7 +20,7 @@ import {
   weekBounds,
   yearBounds,
 } from "@/lib/date-parser";
-import type { Transaction, TransactionType } from "@/lib/types";
+import type { RecurrenceDeleteScope, Transaction, TransactionType } from "@/lib/types";
 import s from "./page.module.scss";
 
 type Filter = "SPENDING" | "BALANCE" | "FIXED" | "VARIABLE";
@@ -178,9 +178,9 @@ export default function TransactionsPage() {
     });
   }
 
-  async function remove() {
+  async function remove(scope?: RecurrenceDeleteScope) {
     if (!selected || !workspaceId) return;
-    await api.deleteTransaction(selected.id, workspaceId);
+    await api.deleteTransaction(selected.id, workspaceId, scope, scope ? selected.date : undefined);
     await queryClient.invalidateQueries({
       queryKey: ["transactions", workspaceId],
     });
@@ -190,7 +190,7 @@ export default function TransactionsPage() {
   }
   async function undoCreatedTransaction() {
     if (!workspaceId || !createdTransaction) return;
-    await api.deleteTransaction(createdTransaction.id, workspaceId);
+    await api.deleteTransaction(createdTransaction.id, workspaceId, "ALL");
     await queryClient.invalidateQueries({
       queryKey: ["transactions", workspaceId],
     });

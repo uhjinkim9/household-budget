@@ -1,3 +1,4 @@
+import { monthlyOccurrences } from "../transactions/monthly-occurrences";
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -111,7 +112,7 @@ export class CardPaymentReminderScheduler {
     return rows.reduce((sum, row) => {
       const included =
         row.recurrenceRule === "MONTHLY"
-          ? this.hasMonthlyOccurrence(row.date, from, to)
+          ? monthlyOccurrences(row, from, to).length > 0
           : row.date >= from && row.date <= to;
       return included ? sum + Number(row.amount) : sum;
     }, 0);
@@ -145,13 +146,6 @@ export class CardPaymentReminderScheduler {
       from: this.dateWithClampedDay(year, month, 1),
       to: this.dateWithClampedDay(year, month, 31),
     };
-  }
-
-  private hasMonthlyOccurrence(masterDate: string, from: string, to: string) {
-    const [, , masterDay] = masterDate.split("-").map(Number);
-    const [year, month] = from.split("-").map(Number);
-    const occurrence = this.dateWithClampedDay(year, month, masterDay);
-    return occurrence >= masterDate && occurrence >= from && occurrence <= to;
   }
 
   private dateWithClampedDay(year: number, month: number, day: number) {

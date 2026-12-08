@@ -1,3 +1,4 @@
+import { monthlyOccurrences } from "../transactions/monthly-occurrences";
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -37,6 +38,7 @@ export class FixedExpenseReminderScheduler {
 
     for (const item of items) {
       const occurrenceDate = this.nextOccurrence(item.date, today);
+      if (!monthlyOccurrences(item, occurrenceDate, occurrenceDate).length) continue;
       const daysLeft = this.daysBetween(today, occurrenceDate);
       if (daysLeft < 1 || daysLeft > 3) continue;
       if (!(await this.claim(item, occurrenceDate))) continue;

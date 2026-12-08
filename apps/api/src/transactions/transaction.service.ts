@@ -6,6 +6,7 @@ import { TransactionFoodItem } from "../entities/transaction-food-item.entity";
 import { NotificationPublisher } from "../notifications/notification-publisher";
 import { PaymentMethod, PaymentMethodType } from "../entities/payment-method.entity";
 import { recordActivity } from "../monitoring/record-activity";
+import { monthlyOccurrences } from "./monthly-occurrences";
 
 @Injectable()
 export class TransactionService {
@@ -63,7 +64,7 @@ export class TransactionService {
     return visibleRows
       .flatMap((row) =>
         row.recurrenceRule === "MONTHLY"
-          ? this.monthlyOccurrences(row, from, to)
+          ? monthlyOccurrences(row, from, to).map((date) => ({ ...row, date, seriesDate: row.date }))
           : row.date >= from && row.date <= to
             ? [row]
             : [],
@@ -110,7 +111,10 @@ export class TransactionService {
     await this.validateBalanceAdjustment(data);
     const { foodItems = [], ...transactionData } = data;
     return this.dataSource.transaction(async (manager) => {
-      const item = await manager.findOneBy(Transaction, { id, workspaceId });
+      const item = await manager.findOne(Transaction, {
+        where: { id, workspaceId },
+        lock: { mode: "pessimistic_write" },
+      });
       if (!item) throw new NotFoundException();
       const previousUpdate = item.updatedAt.getTime();
       Object.assign(item, transactionData, { id, workspaceId });
@@ -141,11 +145,29 @@ export class TransactionService {
     });
   }
 
-  async remove(id: string, workspaceId: string) {
-    const item = await this.transactions.findOneBy({ id, workspaceId });
-    if (!item) throw new NotFoundException();
-    await this.transactions.remove(item);
-    return { id };
+  async remove(id: string, workspaceId: string, scope?: string, date?: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const item = await manager.findOne(Transaction, {
+        where: { id, workspaceId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!item) throw new NotFoundException();
+      const recurring = item.type === TransactionType.FIXED && item.recurrenceRule === "MONTHLY";
+      if (scope === "ALL" || (!recurring && !scope)) {
+        await manager.remove(item);
+      } else {
+        if (!recurring || !date || !["ONE", "FUTURE"].includes(scope ?? "")) {
+          throw new BadRequestException("정기 지출의 삭제 범위와 날짜를 선택해주세요.");
+        }
+        if (!monthlyOccurrences(item, date, date).length) {
+          throw new BadRequestException("선택한 날짜에 삭제할 정기 지출이 없어요.");
+        }
+        if (scope === "ONE") item.recurrenceExceptions = [...item.recurrenceExceptions, date];
+        else item.recurrenceStopDate = date;
+        await manager.save(item);
+      }
+      return { id };
+    });
   }
 
   private async validateBalanceAdjustment(data: TransactionWriteData) {
@@ -169,32 +191,6 @@ export class TransactionService {
     }
   }
 
-  private monthlyOccurrences(
-    transaction: Transaction,
-    from: string,
-    to: string,
-  ) {
-    const [startYear, startMonth, startDay] = transaction.date
-      .split("-")
-      .map(Number);
-    const [fromYear, fromMonth] = from.split("-").map(Number);
-    const [toYear, toMonth] = to.split("-").map(Number);
-    const startIndex = startYear * 12 + startMonth - 1;
-    const fromIndex = fromYear * 12 + fromMonth - 1;
-    const toIndex = toYear * 12 + toMonth - 1;
-    const occurrences: Transaction[] = [];
-    for (let index = Math.max(startIndex, fromIndex); index <= toIndex; index++) {
-      const year = Math.floor(index / 12);
-      const month = (index % 12) + 1;
-      const lastDay = new Date(year, month, 0).getDate();
-      const date = `${year}-${String(month).padStart(2, "0")}-${String(
-        Math.min(startDay, lastDay),
-      ).padStart(2, "0")}`;
-      if (date < transaction.date || date < from || date > to) continue;
-      occurrences.push({ ...transaction, date });
-    }
-    return occurrences;
-  }
 }
 
 type TransactionWriteData = Omit<Partial<Transaction>, "foodItems"> & {

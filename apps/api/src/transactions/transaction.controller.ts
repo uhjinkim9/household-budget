@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Delete,
   Get,
@@ -177,8 +178,13 @@ export class TransactionController {
     @AuthUser() user: { id: string },
     @Param("id") id: string,
     @Query("workspaceId") workspaceId: string,
+    @Query("scope") scope?: string,
+    @Query("date") date?: string,
   ) {
     await this.access.assertEditor(user.id, workspaceId);
-    return this.transactions.remove(id, workspaceId);
+    if (date !== undefined && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+      throw new BadRequestException("날짜를 확인해주세요.");
+    }
+    return this.transactions.remove(id, workspaceId, scope, date);
   }
 }

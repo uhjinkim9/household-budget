@@ -28,10 +28,14 @@ export interface Transaction {
   memo?: string | null;
   date: string;
   recurrenceRule?: string;
+  recurrenceStopDate?: string | null;
+  recurrenceExceptions?: string[];
+  seriesDate?: string;
   balanceMode?: BalanceMode | null;
   isPerformanceExcluded?: boolean;
   foodItems?: TransactionFoodItem[];
 }
+export type RecurrenceDeleteScope = "ONE" | "FUTURE" | "ALL";
 export type PaymentMethodType =
   "CREDIT_CARD" | "CHECK_CARD" | "BANK_ACCOUNT" | "CASH";
 export interface PaymentMethod {

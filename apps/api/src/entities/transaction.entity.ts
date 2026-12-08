@@ -83,6 +83,12 @@ export class Transaction extends TimestampEntity {
   })
   recurrenceRule!: string | null;
 
+  @Column({ name: "recurrence_stop_date", type: "date", nullable: true })
+  recurrenceStopDate!: string | null;
+
+  @Column({ name: "recurrence_exceptions", type: "text", array: true, default: () => "'{}'" })
+  recurrenceExceptions!: string[];
+
   @Column({
     name: "balance_mode",
     type: "enum",

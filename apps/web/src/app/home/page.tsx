@@ -12,10 +12,12 @@ import { CreateMenu, RecordTypeSheet } from "@/components/dashboard/CreateMenu";
 import { TransactionModal } from "@/components/dashboard/TransactionModal";
 import { DailyNoteModal } from "@/components/dashboard/DailyNoteModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { DeleteTransactionConfirm } from "@/components/dashboard/DeleteTransactionConfirm";
+import { occurrenceInMonth } from "@/lib/recurring-transaction";
 import { TransactionCreatedToast } from "@/components/ui/TransactionCreatedToast";
 import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
-import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
+import type { DailyNote, RecurrenceDeleteScope, Transaction, TransactionType } from "@/lib/types";
 import {
   monthBounds,
   toLocalDateString,
@@ -97,8 +99,9 @@ export default function Dashboard() {
   const [createdTransaction, setCreatedTransaction] = useState<Transaction | null>(null);
   const monthlyItems = useMemo(() => {
     const occursThisMonth = (item: Transaction) =>
-      (item.date >= currentMonth.from && item.date <= currentMonth.to) ||
-      (item.recurrenceRule === "MONTHLY" && item.date <= currentMonth.to);
+      item.recurrenceRule === "MONTHLY"
+        ? Boolean(occurrenceInMonth(item, currentMonth.from))
+        : item.date >= currentMonth.from && item.date <= currentMonth.to;
     return items.filter(occursThisMonth);
   }, [items, currentMonth.from, currentMonth.to]);
   const summary = useMemo(() => {
@@ -162,9 +165,9 @@ export default function Dashboard() {
       queryKey: ["next-card-payment-balance", workspaceId],
     });
   }
-  async function remove() {
+  async function remove(scope?: RecurrenceDeleteScope) {
     if (!workspaceId || !selected) return;
-    await api.deleteTransaction(selected.id, workspaceId);
+    await api.deleteTransaction(selected.id, workspaceId, scope, scope ? selected.date : undefined);
     await qc.invalidateQueries({ queryKey: ["transactions", workspaceId] });
     await qc.invalidateQueries({
       queryKey: ["dashboard-balance", workspaceId],
@@ -175,7 +178,7 @@ export default function Dashboard() {
   }
   async function undoCreatedTransaction() {
     if (!workspaceId || !createdTransaction) return;
-    await api.deleteTransaction(createdTransaction.id, workspaceId);
+    await api.deleteTransaction(createdTransaction.id, workspaceId, "ALL");
     await qc.invalidateQueries({ queryKey: ["transactions", workspaceId] });
     await qc.invalidateQueries({ queryKey: ["dashboard-balance", workspaceId] });
     await qc.invalidateQueries({
@@ -194,12 +197,13 @@ export default function Dashboard() {
     await api.deleteDailyNote(selectedNote.id, workspaceId);
     await qc.invalidateQueries({ queryKey: ["daily-notes", workspaceId] });
   }
-  async function confirmCalendarDelete() {
+  async function confirmCalendarDelete(scope?: RecurrenceDeleteScope) {
     if (!workspaceId || !calendarDeleteTarget) return;
     setCalendarDeleteLoading(true);
     try {
       if (calendarDeleteTarget.kind === "transaction") {
-        await api.deleteTransaction(calendarDeleteTarget.item.id, workspaceId);
+        const { id, date } = calendarDeleteTarget.item;
+        await api.deleteTransaction(id, workspaceId, scope, scope ? date : undefined);
         await qc.invalidateQueries({
           queryKey: ["transactions", workspaceId],
         });
@@ -348,18 +352,16 @@ export default function Dashboard() {
         onDelete={removeNote}
         initialContent={copiedNoteContent}
       />
+      {calendarDeleteTarget?.kind === "transaction" && (
+        <DeleteTransactionConfirm transaction={calendarDeleteTarget.item}
+          loading={calendarDeleteLoading}
+          onClose={() => setCalendarDeleteTarget(null)}
+          onConfirm={confirmCalendarDelete} />
+      )}
       <ConfirmModal
-        open={Boolean(calendarDeleteTarget)}
-        title={
-          calendarDeleteTarget?.kind === "note"
-            ? "날짜 메모 삭제"
-            : "소비 내역 삭제"
-        }
-        description={`정말 '${
-          calendarDeleteTarget?.kind === "transaction"
-            ? calendarDeleteTarget.item.title
-            : (calendarDeleteTarget?.item.content ?? "")
-        }' 항목을 삭제하시겠어요?`}
+        open={calendarDeleteTarget?.kind === "note"}
+        title="날짜 메모 삭제"
+        description={`정말 '${calendarDeleteTarget?.kind === "note" ? calendarDeleteTarget.item.content : ""}' 메모를 삭제하시겠어요?`}
         confirmLabel="삭제"
         danger
         loading={calendarDeleteLoading}

@@ -1,4 +1,4 @@
-import type { DailyNote, PaymentMethod, Transaction } from "./types";
+import type { DailyNote, PaymentMethod, RecurrenceDeleteScope, Transaction } from "./types";
 import { ACTIVE_WORKSPACE_KEY, request } from "./http";
 
 export interface Workspace {
@@ -111,10 +111,12 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
-  deleteTransaction: (id: string, workspaceId: string) =>
-    request<{ id: string }>(`/transactions/${id}?workspaceId=${workspaceId}`, {
-      method: "DELETE",
-    }),
+  deleteTransaction: (id: string, workspaceId: string, scope?: RecurrenceDeleteScope, date?: string) => {
+    const query = new URLSearchParams({ workspaceId });
+    if (scope) query.set("scope", scope);
+    if (date) query.set("date", date);
+    return request<{ id: string }>(`/transactions/${id}?${query}`, { method: "DELETE" });
+  },
   dashboardBalance: (workspaceId: string, asOf: string) =>
     request<DashboardBalance>(
       `/dashboard/balance?workspaceId=${workspaceId}&asOf=${asOf}`,

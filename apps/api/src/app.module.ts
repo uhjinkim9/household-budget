@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AddRecurringDeletionScopes1796688000003 } from "./database/migrations/1796688000003-AddRecurringDeletionScopes";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ScheduleModule } from "@nestjs/schedule";
@@ -33,6 +34,7 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
         url: c.getOrThrow<string>("DATABASE_URL"),
         autoLoadEntities: true,
         migrations: [
+          AddRecurringDeletionScopes1796688000003,
           DropNotificationImportTables1796438400000,
           CreateMercuryUsageActivity1796688000000,
           IndexMercuryUsage1796688000001,

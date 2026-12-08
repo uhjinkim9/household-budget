@@ -3,6 +3,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 import type {
   PaymentMethod,
+  RecurrenceDeleteScope,
   Transaction,
   TransactionFoodItem,
   TransactionType,
@@ -10,7 +11,7 @@ import type {
 import type { WorkspaceCategory } from "@/lib/workspace-settings-api";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
-import { ConfirmModal } from "../ui/ConfirmModal";
+import { DeleteTransactionConfirm } from "./DeleteTransactionConfirm";
 import { FormField } from "../ui/FormField";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
@@ -60,7 +61,7 @@ export function TransactionModal({
     value: TransactionFormValue,
     options?: { copy: boolean },
   ) => Promise<void>;
-  onDelete?: () => Promise<void>;
+  onDelete?: (scope?: RecurrenceDeleteScope) => Promise<void>;
   readOnly?: boolean;
   initialCopyMode?: boolean;
 }) {
@@ -181,12 +182,12 @@ export function TransactionModal({
     }
   }
 
-  async function remove() {
+  async function remove(scope?: RecurrenceDeleteScope) {
     if (!onDelete) return;
     setLoading(true);
     setError("");
     try {
-      await onDelete();
+      await onDelete(scope);
       setConfirmDelete(false);
       onClose();
     } catch (caught) {
@@ -251,7 +252,8 @@ export function TransactionModal({
               <Input
                 name="date"
                 type="date"
-                defaultValue={transaction?.date ?? date}
+                key={copying ? "copy-date" : "edit-date"}
+                defaultValue={(copying ? transaction?.date : transaction?.seriesDate ?? transaction?.date) ?? date}
                 required
                 disabled={readOnly}
               />
@@ -518,7 +520,7 @@ export function TransactionModal({
             <p className={s.notice}>
               {copying
                 ? "날짜를 확인한 뒤 새로운 정기 지출로 등록해주세요."
-                : "수정하거나 삭제하면 매월 표시되는 정기 지출 전체에 적용됩니다."}
+                : "수정은 정기 지출 전체에 적용돼요. 삭제 범위는 따로 선택할 수 있어요."}
             </p>
           )}
 
@@ -573,16 +575,10 @@ export function TransactionModal({
         </form>
       </Modal>
 
-      <ConfirmModal
-        open={confirmDelete}
-        title="소비 내역 삭제"
-        description={`정말 '${transaction?.title ?? ""}' 내역을 삭제하시겠어요?`}
-        confirmLabel="삭제"
-        danger
-        loading={loading}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={remove}
-      />
+      {confirmDelete && transaction && (
+        <DeleteTransactionConfirm transaction={transaction} loading={loading}
+          onClose={() => setConfirmDelete(false)} onConfirm={remove} />
+      )}
     </>
   );
 

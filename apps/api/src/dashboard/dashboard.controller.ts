@@ -1,3 +1,4 @@
+import { monthlyOccurrences } from "../transactions/monthly-occurrences";
 import { Controller, Get, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -76,7 +77,7 @@ export class DashboardController {
       const amount =
         row.recurrenceRule === "MONTHLY"
           ? Number(row.amount) *
-            this.monthlyOccurrenceCount(row.date, from, asOf)
+            monthlyOccurrences(row, from, asOf).length
           : row.date >= from
             ? Number(row.amount)
             : 0;
@@ -250,15 +251,10 @@ export class DashboardController {
       { name: string; quantity: number; purchaseCount: number; amount: number }
     >();
     for (const row of rows) {
-      const included =
-        row.recurrenceRule === "MONTHLY"
-          ? this.hasMonthlyOccurrence(row.date, from, to)
-          : row.date >= from && row.date <= to;
-      if (!included) continue;
-      const occurrenceDate =
-        row.recurrenceRule === "MONTHLY"
-          ? this.monthlyOccurrenceDate(row.date, from)
-          : row.date;
+      const occurrenceDate = row.recurrenceRule === "MONTHLY"
+        ? monthlyOccurrences(row, from, to)[0]
+        : row.date >= from && row.date <= to ? row.date : undefined;
+      if (!occurrenceDate) continue;
       transactions.push({
         id: row.id,
         title: row.title,
@@ -334,43 +330,6 @@ export class DashboardController {
   private dateWithClampedDay(year: number, month: number, day: number) {
     const lastDay = new Date(year, month, 0).getDate();
     return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
-  }
-
-  private monthlyOccurrenceCount(masterDate: string, from: string, to: string) {
-    const [masterYear, masterMonth, masterDay] = masterDate
-      .split("-")
-      .map(Number);
-    const [fromYear, fromMonth] = from.split("-").map(Number);
-    const [toYear, toMonth] = to.split("-").map(Number);
-    const masterIndex = masterYear * 12 + masterMonth - 1;
-    const fromIndex = fromYear * 12 + fromMonth - 1;
-    const toIndex = toYear * 12 + toMonth - 1;
-    let count = 0;
-    for (
-      let index = Math.max(masterIndex, fromIndex);
-      index <= toIndex;
-      index++
-    ) {
-      const year = Math.floor(index / 12);
-      const month = (index % 12) + 1;
-      const occurrence = this.dateWithClampedDay(year, month, masterDay);
-      if (occurrence >= masterDate && occurrence >= from && occurrence <= to)
-        count += 1;
-    }
-    return count;
-  }
-
-  private hasMonthlyOccurrence(masterDate: string, from: string, to: string) {
-    const [, , masterDay] = masterDate.split("-").map(Number);
-    const [year, month] = from.split("-").map(Number);
-    const occurrence = this.dateWithClampedDay(year, month, masterDay);
-    return occurrence >= masterDate && occurrence >= from && occurrence <= to;
-  }
-
-  private monthlyOccurrenceDate(masterDate: string, monthDate: string) {
-    const [, , masterDay] = masterDate.split("-").map(Number);
-    const [year, month] = monthDate.split("-").map(Number);
-    return this.dateWithClampedDay(year, month, masterDay);
   }
 
   private async nextCreditCardPaymentDate(
