@@ -1,7 +1,7 @@
-import { Body, Controller, GoneException, HttpCode, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, GoneException, Header, HttpCode, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { AuthUser } from "./auth-user.decorator";
-import { IsEmail, IsString } from "class-validator";
+import { IsEmail, IsIn, IsOptional, IsString, Matches } from "class-validator";
 import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
 import { OidcService } from "./oidc.service";
@@ -12,6 +12,16 @@ class LoginDto {
   email!: string;
   @IsString()
   password!: string;
+}
+
+class AccessHistoryQueryDto {
+  @IsOptional()
+  @Matches(/^(?:[1-9][0-9]?|100)$/)
+  limit?: string;
+
+  @IsOptional()
+  @IsIn(["LOGIN", "APP_OPEN"])
+  type?: "LOGIN" | "APP_OPEN";
 }
 @Controller("auth")
 export class AuthController {
@@ -70,6 +80,16 @@ export class AuthController {
   @HttpCode(204)
   async appOpen(@AuthUser() user: { id: string }) {
     await this.auth.recordAppOpen(user.id);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Get("access-history")
+  @Header("Cache-Control", "no-store")
+  accessHistory(
+    @AuthUser() user: { id: string },
+    @Query() query: AccessHistoryQueryDto,
+  ) {
+    return this.auth.listAccessHistory(user.id, Number(query.limit ?? 30), query.type);
   }
 
   @Post("logout")

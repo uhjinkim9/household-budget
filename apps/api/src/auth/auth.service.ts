@@ -221,6 +221,23 @@ export class AuthService {
     );
   }
 
+  async listAccessHistory(
+    userId: string,
+    limit: number,
+    type?: "LOGIN" | "APP_OPEN",
+  ) {
+    const rows: { type: "LOGIN" | "APP_OPEN"; occurredAt: Date }[] =
+      await this.db.query(
+        `SELECT event_type AS type, occurred_at AS "occurredAt"
+         FROM user_access_logs
+         WHERE user_id = $1 AND ($3::varchar IS NULL OR event_type = $3)
+         ORDER BY occurred_at DESC, id DESC
+         LIMIT $2`,
+        [userId, limit, type ?? null],
+      );
+    return { items: rows.map(({ type, occurredAt }) => ({ type, occurredAt: occurredAt.toISOString() })) };
+  }
+
   private accessResponse(user: User) {
     const name = user.name?.trim() || user.email.split("@")[0] || "사용자";
     return {
