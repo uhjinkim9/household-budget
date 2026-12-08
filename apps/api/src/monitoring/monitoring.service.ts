@@ -66,8 +66,17 @@ export class MonitoringService {
   }
 
 
-  async accounts(after?: string) {
-    const rows: { id: string }[] = await this.database.query(
+  async accounts(after?: string, date?: string) {
+    const rows: { id: string }[] = date
+      ? await this.database.query(
+          `SELECT mercury_subject AS id
+           FROM mercury_usage_activity
+           WHERE activity_date = $2::date
+             AND ($1::varchar IS NULL OR mercury_subject > $1)
+           ORDER BY mercury_subject LIMIT 51`,
+          [after ?? null, date],
+        )
+      : await this.database.query(
       `SELECT l.mercury_subject AS id FROM user_identity_links l
        JOIN users u ON u.id = l.user_id
        WHERE l.status = 'LINKED' AND l.linked_at IS NOT NULL
@@ -76,6 +85,23 @@ export class MonitoringService {
       [after ?? null],
     );
     const ids = rows.slice(0, 50).map(({ id }) => id);
-    return { ids, nextCursor: rows.length > 50 ? ids[49] : null };
+    return { ids, nextCursor: rows.length > 50 ? ids[49] : null, date: date ?? null };
+  }
+
+  async accessLogs(after?: { timestamp: string; id: string }) {
+    const rows: { id: string; mercuryUserId: string | null; eventType: string; createdAt: string }[] =
+      await this.database.query(
+        `SELECT a.id, l.mercury_subject AS "mercuryUserId", a.event_type AS "eventType",
+                to_char(a.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+         FROM user_access_logs a
+         LEFT JOIN user_identity_links l ON l.user_id = a.user_id
+           AND l.status = 'LINKED' AND l.linked_at IS NOT NULL
+         ${after ? "WHERE (a.occurred_at, a.id) < ($1::timestamptz, $2::uuid)" : ""}
+         ORDER BY a.occurred_at DESC, a.id DESC LIMIT 51`,
+        after ? [after.timestamp, after.id] : [],
+      );
+    const logs = rows.slice(0, 50);
+    const last = logs[49];
+    return { logs, nextCursor: rows.length > 50 ? `${last.createdAt}_${last.id}` : null };
   }
 }
