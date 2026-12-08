@@ -16,6 +16,7 @@ import { NotificationModule } from "./notifications/notification.module";
 import { MonitoringModule } from "./monitoring/monitoring.module";
 import { CreateMercuryUsageActivity1796688000000 } from "./database/migrations/1796688000000-CreateMercuryUsageActivity";
 import { IndexMercuryUsage1796688000001 } from "./database/migrations/1796688000001-IndexMercuryUsage";
+import { CreateUserAccessLogs1796688000002 } from "./database/migrations/1796688000002-CreateUserAccessLogs";
 import { DropNotificationImportTables1796438400000 } from "./database/migrations/1796438400000-DropNotificationImportTables";
 
 @Module({
@@ -35,6 +36,7 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
           DropNotificationImportTables1796438400000,
           CreateMercuryUsageActivity1796688000000,
           IndexMercuryUsage1796688000001,
+          CreateUserAccessLogs1796688000002,
         ],
         synchronize:
           c.get<string>("DB_SYNCHRONIZE", "false") === "true" &&

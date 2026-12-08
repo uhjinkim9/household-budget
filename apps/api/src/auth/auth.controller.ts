@@ -1,4 +1,6 @@
-import { Body, Controller, GoneException, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, GoneException, HttpCode, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { AuthGuard } from "@nestjs/passport";
+import { AuthUser } from "./auth-user.decorator";
 import { IsEmail, IsString } from "class-validator";
 import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
@@ -61,6 +63,13 @@ export class AuthController {
     );
     this.cookies.setAccessToken(response, session.accessToken);
     return { user: session.user };
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Post("app-open")
+  @HttpCode(204)
+  async appOpen(@AuthUser() user: { id: string }) {
+    await this.auth.recordAppOpen(user.id);
   }
 
   @Post("logout")

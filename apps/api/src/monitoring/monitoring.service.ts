@@ -64,4 +64,18 @@ export class MonitoringService {
       daily: row.daily,
     };
   }
+
+
+  async accounts(after?: string) {
+    const rows: { id: string }[] = await this.database.query(
+      `SELECT l.mercury_subject AS id FROM user_identity_links l
+       JOIN users u ON u.id = l.user_id
+       WHERE l.status = 'LINKED' AND l.linked_at IS NOT NULL
+         AND ($1::varchar IS NULL OR l.mercury_subject > $1)
+       ORDER BY l.mercury_subject LIMIT 51`,
+      [after ?? null],
+    );
+    const ids = rows.slice(0, 50).map(({ id }) => id);
+    return { ids, nextCursor: rows.length > 50 ? ids[49] : null };
+  }
 }

@@ -199,12 +199,26 @@ export class AuthService {
     const refreshToken = randomBytes(48).toString("base64url");
     const refreshDays = Number(this.config.get("JWT_REFRESH_DAYS", 30));
     await this.refreshSessions.delete({ expiresAt: LessThan(new Date()) });
-    await this.refreshSessions.insert({
-      userId: user.id,
-      tokenHash: this.hashToken(refreshToken),
-      expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
+    const response = this.accessResponse(user);
+    await this.db.transaction(async (manager) => {
+      await manager.insert(RefreshSession, {
+        userId: user.id,
+        tokenHash: this.hashToken(refreshToken),
+        expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
+      });
+      await manager.query(
+        "INSERT INTO user_access_logs (user_id, event_type) VALUES ($1, 'LOGIN')",
+        [user.id],
+      );
     });
-    return { refreshToken, response: this.accessResponse(user) };
+    return { refreshToken, response };
+  }
+
+  async recordAppOpen(userId: string) {
+    await this.db.query(
+      "INSERT INTO user_access_logs (user_id, event_type) VALUES ($1, 'APP_OPEN')",
+      [userId],
+    );
   }
 
   private accessResponse(user: User) {
