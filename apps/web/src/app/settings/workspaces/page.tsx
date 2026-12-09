@@ -18,9 +18,6 @@ export default function WorkspaceSettings() {
     [busy, setBusy] = useState(""),
     [creating, setCreating] = useState(false),
     [selected, setSelected] = useState<Workspace | null>(null),
-    [settingsTab, setSettingsTab] = useState<
-      "general" | "members" | "invites" | "categories"
-    >("general"),
     [leaveTarget, setLeaveTarget] = useState<Workspace | null>(null);
   const { data: workspaces = [], isLoading } = useQuery({
     queryKey: ["workspaces"],
@@ -31,13 +28,6 @@ export default function WorkspaceSettings() {
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["workspaces"] });
     await qc.invalidateQueries({ queryKey: ["active-workspace"] });
-  }
-  function openSettings(
-    workspace: Workspace,
-    tab: "general" | "members" | "invites" | "categories",
-  ) {
-    setSettingsTab(tab);
-    setSelected(workspace);
   }
   async function join(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -139,16 +129,10 @@ export default function WorkspaceSettings() {
                   <Button
                     className={s.manage}
                     variant="secondary"
-                    onClick={() => openSettings(workspace, "members")}
+                    onClick={() => setSelected(workspace)}
+                    aria-label={`${workspace.name} 편집`}
                   >
-                    가계·구성원 관리
-                  </Button>
-                  <Button
-                    className={s.categoryManage}
-                    variant="ghost"
-                    onClick={() => openSettings(workspace, "categories")}
-                  >
-                    카테고리 관리
+                    편집
                   </Button>
                   <Button
                     className={s.deleteButton}
@@ -215,9 +199,8 @@ export default function WorkspaceSettings() {
         />
       )}
       <WorkspaceSettingsModal
-        key={`${selected?.id ?? "closed"}-${settingsTab}`}
+        key={selected?.id ?? "closed"}
         workspace={selected}
-        initialTab={settingsTab}
         onClose={() => setSelected(null)}
       />
       <ConfirmModal

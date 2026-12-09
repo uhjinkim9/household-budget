@@ -129,15 +129,11 @@
   .list article .info {
     min-width: calc(100% - 54px);
   }
-  .manage,
-  .categoryManage {
+  .manage {
     max-width: 100%;
     order: 3;
   }
-  .categoryManage {
-    order: 4;
-  }
   .deleteButton {
-    order: 5;
+    order: 4;
   }
 }
