@@ -69,6 +69,7 @@ export function DailyNoteModal({
   return (
     <>
       <Modal
+        compact
         open
         title={note ? "날짜 메모 수정" : "날짜 메모 남기기"}
         onClose={onClose}

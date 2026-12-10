@@ -75,6 +75,12 @@
   .sectionTitle > span {
     display: none;
   }
+  .sectionTitle h2 {
+    font-size: 16px;
+  }
+  .sectionTitle p {
+    font-size: 12px;
+  }
 }
 @media (max-width: 650px) {
   .content > aside {
@@ -82,8 +88,5 @@
   }
   .invite span {
     display: none;
-  }
-  .top h1 {
-    font-size: 21px;
   }
 }

@@ -31,17 +31,26 @@ main > .page-heading > p:first-child {
     margin-bottom: 18px;
   }
   main > .page-heading h1 {
-    font-size: 21px;
+    font-size: 19px;
+  }
+  main > .page-heading > div > p:first-child,
+  main > .page-heading > p:first-child {
+    font-size: 12px;
   }
   body {
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.55;
   }
-  button,
   input,
-  select,
   textarea {
     font-size: 16px;
+  }
+  button,
+  select,
+  input[type="date"],
+  input[type="month"],
+  input[type="week"] {
+    font-size: 14px;
   }
   input,
   select,
@@ -49,7 +58,7 @@ main > .page-heading > p:first-child {
     min-height: 48px;
   }
   small {
-    font-size: 14px !important;
+    font-size: 12px !important;
     line-height: 1.45;
   }
   :focus-visible {

@@ -50,7 +50,7 @@ export function RecordTypeSheet({ open, onClose, onSelect, onNote }: {
 }) {
   if (!open) return null;
   return (
-    <Modal open title="기록 유형 선택" onClose={onClose}>
+    <Modal open compact title="기록 유형 선택" onClose={onClose}>
       <div className={calendarStyles.mobileCreateOptions}>
         {actions.map(({ type, label, description }) => (
           <Button type="button" variant="ghost" key={type} onClick={() => onSelect(type)}>

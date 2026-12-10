@@ -128,11 +128,32 @@ export function SavingsScreen() {
             </div>
           )}
       </main>
-      <Modal open={Boolean(editing) && owner} title={edit ? "저축 편집" : "저축 추가"}
+      <Modal open={Boolean(editing) && owner} compact title={edit ? "저축 편집" : "저축 추가"}
         onClose={() => { if (!busy) setEditing(null); }}>
         <form className={s.form} key={edit?.id ?? "new"} onSubmit={save}>
           <FormField label="저축 이름"><Input name="name" required maxLength={100} defaultValue={edit?.name} /></FormField>
-          <FormField label="은행"><Input name="bank" required maxLength={100} defaultValue={edit?.bank} /></FormField>
+          <FormField label="은행">
+            <Input
+              name="bank"
+              list="savings-banks"
+              placeholder="예: KB국민은행"
+              required
+              maxLength={100}
+              defaultValue={edit?.bank}
+            />
+            <datalist id="savings-banks">
+              <option value="KB국민은행" />
+              <option value="신한은행" />
+              <option value="우리은행" />
+              <option value="하나은행" />
+              <option value="NH농협은행" />
+              <option value="IBK기업은행" />
+              <option value="카카오뱅크" />
+              <option value="케이뱅크" />
+              <option value="토스뱅크" />
+              <option value="우체국" />
+            </datalist>
+          </FormField>
           <FormField label="매월 납입액">
             <MoneyInput name="monthlyAmount" required defaultValue={edit?.monthlyAmount} aria-label="매월 납입액" />
           </FormField>

@@ -447,6 +447,13 @@
     margin-left: 0;
     padding: 22px 16px;
   }
+  .summary strong {
+    font-size: 18px;
+  }
+  .detailHeader h2,
+  .foodRankingHeader h2 {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 620px) {

@@ -7,12 +7,14 @@ export function Modal({
   onClose,
   children,
   size = "default",
+  compact = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   size?: "default" | "wide";
+  compact?: boolean;
 }) {
   useEffect(() => {
     const f = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -26,7 +28,7 @@ export function Modal({
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <section
-        className={`${s.modal} ${size === "wide" ? s.wide : ""}`}
+        className={`${s.modal} ${size === "wide" ? s.wide : ""} ${compact ? s.compact : ""}`}
         role="dialog"
         aria-modal="true"
       >

@@ -78,7 +78,6 @@ export function BudgetCalendar({
     const panel = panelRef.current;
     if (!panel) return;
 
-    // The calendar package does not expose mobile panel labels as props.
     function updateMobileLabels() {
       const create = panel?.querySelector(".kc-mobile-panel__new");
       if (create?.textContent?.includes("새 일정 등록")) {

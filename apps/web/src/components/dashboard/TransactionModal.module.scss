@@ -157,15 +157,17 @@
   gap: 8px;
   margin-right: auto;
 }
+
 @media (max-width: 500px) {
   .row {
     grid-template-columns: 1fr;
   }
-  .actions {
-    flex-wrap: wrap;
-  }
+  .actions,
   .leftActions {
-    width: 100%;
+    gap: 6px;
+  }
+  .actions button {
+    padding: 6px 9px;
   }
   .foodItemsHeader {
     align-items: stretch;
@@ -173,12 +175,6 @@
   }
   .additionalToggle {
     min-height: 64px;
-  }
-  .additionalToggle b {
-    font-size: 16px;
-  }
-  .additionalToggle small {
-    font-size: 14px;
   }
   .additionalFields {
     padding: 13px;

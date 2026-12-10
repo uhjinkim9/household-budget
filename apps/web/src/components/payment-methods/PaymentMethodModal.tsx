@@ -57,7 +57,7 @@ export function PaymentMethodModal({ open, item, workspaceId, onClose, onSave }:
   }
 
   return (
-    <Modal open={open} title={item ? "카드·현금 수정" : "카드·현금 추가"} onClose={onClose}>
+    <Modal open={open} compact title={item ? "카드·현금 수정" : "카드·현금 추가"} onClose={onClose}>
       <form className={s.form} onSubmit={submit}>
         {error && <p className={s.error}>{error}</p>}
         <FormField label="종류">

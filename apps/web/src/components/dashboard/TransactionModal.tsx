@@ -240,6 +240,7 @@ export function TransactionModal({
   return (
     <>
       <Modal
+        compact
         open
         title={`${labels[activeType]} ${copying ? "복사 등록" : editing ? "상세/수정" : "등록"}`}
         onClose={onClose}

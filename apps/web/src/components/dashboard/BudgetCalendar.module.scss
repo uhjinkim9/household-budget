@@ -40,6 +40,44 @@
     padding: 4px 6px;
   }
 }
+
+@media (max-width: 850px) {
+  .panel {
+    :global(.kc-toolbar__title) {
+      font-size: 15px;
+    }
+    :global(.kc-toolbar__btn),
+    :global(.kc-legend__item),
+    :global(.kc-mobile-panel__actions button) {
+      font-size: 12px;
+    }
+    :global(.kc-mobile-panel__title),
+    :global(.kc-mobile-panel__new) {
+      font-size: 13px;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .panel :global(.kc-month-grid) {
+    min-height: 0;
+
+    :global(.kc-color-chip ~ .kc-color-chip ~ .kc-color-chip) {
+      display: none;
+    }
+
+    :global(.kc-day-cell:has(> .kc-color-chip ~ .kc-color-chip ~ .kc-color-chip))::after {
+      content: "...";
+      display: block;
+      color: var(--kc-text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      text-align: center;
+    }
+  }
+}
+
 .cellMenu {
   display: grid;
   width: 220px;
