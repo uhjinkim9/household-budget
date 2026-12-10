@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, Index, PrimaryGeneratedColumn } from "typeorm";
 import { TimestampEntity } from "./base.entity";
 
 export enum AuthProvider {
@@ -9,6 +9,7 @@ export enum AuthProvider {
 }
 
 @Entity({ name: "users", comment: "서비스 사용자 계정" })
+@Index("idx_users_dormancy_candidates", { synchronize: false })
 export class User extends TimestampEntity {
   @PrimaryGeneratedColumn("uuid", { comment: "사용자 식별자" })
   id!: string;
@@ -48,4 +49,10 @@ export class User extends TimestampEntity {
     comment: "계정 인증 제공자",
   })
   provider!: AuthProvider;
+
+  @Column({ name: "dormant_at", type: "timestamptz", nullable: true })
+  dormantAt!: Date | null;
+
+  @Column({ name: "last_accessed_at", type: "timestamptz", nullable: true })
+  lastAccessedAt!: Date | null;
 }

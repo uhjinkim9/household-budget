@@ -17,6 +17,7 @@ import { RefreshSession } from "../entities/refresh-session.entity";
 import { User } from "../entities/user.entity";
 import { AccessHistoryService } from "../access-history/access-history.service";
 import { MailDispatcher } from "../mail/mail-dispatcher";
+import { requireActiveUser } from "./require-active-user";
 
 const EXPIRES_MINUTES = 5;
 const RESEND_SECONDS = 60;
@@ -176,11 +177,7 @@ export class AuthService {
       if (session) await this.refreshSessions.delete(session.id);
       throw new UnauthorizedException("로그인 세션이 만료되었습니다.");
     }
-    const user = await this.users.findOneBy({ id: session.userId });
-    if (!user) {
-      await this.refreshSessions.delete(session.id);
-      throw new UnauthorizedException("사용자를 찾을 수 없습니다.");
-    }
+    const user = await requireActiveUser(this.db.manager, session.userId);
     return this.accessResponse(user);
   }
 
@@ -201,14 +198,15 @@ export class AuthService {
     const refreshToken = randomBytes(48).toString("base64url");
     const refreshDays = Number(this.config.get("JWT_REFRESH_DAYS", 30));
     await this.refreshSessions.delete({ expiresAt: LessThan(new Date()) });
-    const response = this.accessResponse(user);
-    await this.db.transaction(async (manager) => {
+    const response = await this.db.transaction(async (manager) => {
+      const activeUser = await requireActiveUser(manager, user.id, true);
+      await this.accessHistory.record(user.id, "LOGIN", manager);
       await manager.insert(RefreshSession, {
         userId: user.id,
         tokenHash: this.hashToken(refreshToken),
         expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
       });
-      await this.accessHistory.record(user.id, "LOGIN", manager);
+      return this.accessResponse(activeUser);
     });
     return { refreshToken, response };
   }

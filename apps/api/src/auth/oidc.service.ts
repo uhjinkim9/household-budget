@@ -17,9 +17,10 @@ import {
   verify as verifySignature,
 } from "crypto";
 import type { JsonWebKey as CryptoJsonWebKey } from "crypto";
-import { DataSource, LessThan, Repository } from "typeorm";
+import { DataSource, LessThan, Repository, type EntityManager } from "typeorm";
 import { OidcLoginAttempt } from "../entities/oidc-login-attempt.entity";
 import { OidcSession } from "../entities/oidc-session.entity";
+import { requireActiveUser } from "./require-active-user";
 import { RefreshSession } from "../entities/refresh-session.entity";
 import {
   IdentityLinkStatus,
@@ -165,37 +166,43 @@ export class OidcService {
     )
       throw new UnauthorizedException("Mercury 플랫폼 접근 권한이 없습니다.");
 
-    await this.identity.sync(tokens.access_token);
     await this.attempts.delete(attempt.id);
 
-    let link = await this.links.findOneBy({ mercurySubject: idClaims.sub });
-    if (link?.status === IdentityLinkStatus.LINKED && link.userId) {
+    const link = await this.links.findOneBy({ mercurySubject: idClaims.sub });
+    const email = idClaims.email?.trim().toLowerCase() ?? null;
+    const linkedUserId = link?.status === IdentityLinkStatus.LINKED ? link.userId : null;
+    const existing = !linkedUserId && email ? await this.users.findOneBy({ email }) : null;
+    const localUserId = linkedUserId ?? existing?.id;
+    if (localUserId) await requireActiveUser(this.dataSource.manager, localUserId);
+    await this.identity.sync(tokens.access_token);
+    if (linkedUserId) {
       const oidcSession = await this.saveSession(
         tokens,
         idClaims.sub,
-        link.userId,
+        linkedUserId,
       );
       return {
         kind: "authenticated" as const,
-        userId: link.userId,
+        userId: linkedUserId,
         oidcSessionId: oidcSession.id,
         returnUrl: attempt.returnUrl,
       };
     }
 
-    const email = idClaims.email?.trim().toLowerCase() ?? null;
-    const existing = email ? await this.users.findOneBy({ email }) : null;
     if (existing) {
-      link ??= this.links.create({ mercurySubject: idClaims.sub });
-      Object.assign(link, {
-        userId: existing.id,
-        observedEmail: email,
-        status: IdentityLinkStatus.PENDING,
-        migrationStatus: IdentityMigrationStatus.NOT_STARTED,
-        lastError: null,
+      const oidcSession = await this.dataSource.transaction(async (manager) => {
+        await requireActiveUser(manager, existing.id, true);
+        const pendingLink = link ?? manager.create(UserIdentityLink, { mercurySubject: idClaims.sub });
+        Object.assign(pendingLink, {
+          userId: existing.id,
+          observedEmail: email,
+          status: IdentityLinkStatus.PENDING,
+          migrationStatus: IdentityMigrationStatus.NOT_STARTED,
+          lastError: null,
+        });
+        await manager.save(UserIdentityLink, pendingLink);
+        return this.storeSession(manager, tokens, idClaims.sub, null);
       });
-      link = await this.links.save(link);
-      const oidcSession = await this.saveSession(tokens, idClaims.sub, null);
       return {
         kind: "link-required" as const,
         oidcSessionId: oidcSession.id,
@@ -274,17 +281,12 @@ export class OidcService {
         "기존 계정 비밀번호가 올바르지 않습니다.",
       );
 
-    link.status = IdentityLinkStatus.LINKING;
-    link.migrationStatus = IdentityMigrationStatus.PENDING;
-    link.lastError = null;
-    await this.links.save(link);
+    let linkingStarted = false;
     try {
-      await this.identity.linkExistingAccount(
-        session.mercurySubject,
-        user.id,
-        link.id,
-      );
       await this.dataSource.transaction(async (manager) => {
+        await requireActiveUser(manager, user.id, true);
+        linkingStarted = true;
+        await this.identity.linkExistingAccount(session.mercurySubject, user.id, link.id);
         await manager.update(UserIdentityLink, link.id, {
           status: IdentityLinkStatus.LINKED,
           migrationStatus: IdentityMigrationStatus.COMPLETED,
@@ -296,6 +298,7 @@ export class OidcService {
       });
       return { userId: user.id };
     } catch (error) {
+      if (!linkingStarted) throw error;
       await this.links.update(link.id, {
         status: IdentityLinkStatus.FAILED,
         migrationStatus: IdentityMigrationStatus.FAILED,
@@ -366,13 +369,11 @@ export class OidcService {
         "이미 다른 Mercury 계정에 연결된 회원입니다.",
       );
 
-    await this.identity.linkExistingAccount(
-      session.mercurySubject,
-      target.id,
-      link.id,
-    );
-
     await this.dataSource.transaction(async (manager) => {
+      for (const id of [currentUserId, target.id].sort()) {
+        await requireActiveUser(manager, id, true);
+      }
+      await this.identity.linkExistingAccount(session.mercurySubject, target.id, link.id);
       await manager.update(UserIdentityLink, link.id, {
         userId: target.id,
         observedEmail: link.observedEmail,
@@ -425,6 +426,7 @@ export class OidcService {
       throw new UnauthorizedException(
         "Mercury 로그인 세션을 찾을 수 없습니다.",
       );
+    if (session.userId) await requireActiveUser(this.dataSource.manager, session.userId);
     if (session.expiresAt.getTime() > Date.now() + 30_000) return;
     if (
       !session.refreshTokenEncrypted ||
@@ -467,16 +469,30 @@ export class OidcService {
       session.refreshExpiresAt = new Date(
         Date.now() + tokens.refresh_expires_in * 1000,
       );
-    await this.sessions.save(session);
+    const updated = await this.sessions.update(session.id, {
+      accessTokenEncrypted: session.accessTokenEncrypted,
+      refreshTokenEncrypted: session.refreshTokenEncrypted,
+      idTokenEncrypted: session.idTokenEncrypted,
+      expiresAt: session.expiresAt,
+      refreshExpiresAt: session.refreshExpiresAt,
+    });
+    if (!updated.affected)
+      throw new UnauthorizedException("Mercury 로그인 세션을 찾을 수 없습니다.");
   }
 
   private async saveSession(
     tokens: TokenResponse,
     subject: string,
-    userId: string | null,
+    userId: string,
   ) {
-    return this.sessions.save(
-      this.sessions.create({
+    return this.dataSource.transaction(async (manager) => {
+      await requireActiveUser(manager, userId, true);
+      return this.storeSession(manager, tokens, subject, userId);
+    });
+  }
+
+  private storeSession(manager: EntityManager, tokens: TokenResponse, subject: string, userId: string | null) {
+    return manager.save(OidcSession, manager.create(OidcSession, {
         mercurySubject: subject,
         userId,
         accessTokenEncrypted: this.crypto.encrypt(tokens.access_token),
@@ -488,8 +504,7 @@ export class OidcService {
         refreshExpiresAt: tokens.refresh_expires_in
           ? new Date(Date.now() + tokens.refresh_expires_in * 1000)
           : null,
-      }),
-    );
+    }));
   }
 
   private async exchangeCode(code: string, verifier: string) {

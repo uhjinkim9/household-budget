@@ -1,5 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import { DataSource } from "typeorm";
+
+const INACTIVE_DAYS = 30;
 
 interface UsageRow {
   startDate: string;
@@ -88,37 +90,40 @@ export class MonitoringService {
     return { ids, nextCursor: rows.length > 50 ? ids[49] : null, date: date ?? null };
   }
 
-  async inactiveAccounts(after?: string) {
-    const inactiveDays = 30;
+  async inactiveAccounts(after?: string, inactiveDays = INACTIVE_DAYS) {
     const pageSize = 50;
     const now = new Date();
     const cutoff = new Date(now.getTime() - inactiveDays * 86_400_000).toISOString();
-    const rows: { cursor: string; email: string; lastAccessedAt: Date | null }[] =
+    const rows: {
+      cursor: string; email: string; inactiveSince: Date;
+      lastAccessedAt: Date | null; dormantAt: Date | null;
+    }[] =
       await this.database.query(
-        `SELECT l.id AS cursor, u.email, latest.occurred_at AS "lastAccessedAt"
+        `SELECT l.id AS cursor, u.email, u.last_accessed_at AS "lastAccessedAt", u.dormant_at AS "dormantAt",
+                activity.inactive_since AS "inactiveSince"
          FROM user_identity_links l
          JOIN users u ON u.id = l.user_id
-         LEFT JOIN LATERAL (
-           SELECT a.occurred_at
-           FROM user_access_logs a
-           WHERE a.user_id = l.user_id
-             AND a.event_type IN ('LOGIN', 'APP_OPEN')
-           ORDER BY a.occurred_at DESC
-           LIMIT 1
-         ) latest ON true
+         CROSS JOIN LATERAL (
+           SELECT CASE WHEN $4::int = 30 THEN GREATEST(u.last_accessed_at, l.linked_at)
+                       ELSE COALESCE(u.last_accessed_at, l.linked_at) END AS inactive_since
+         ) activity
          WHERE l.status = 'LINKED' AND l.linked_at IS NOT NULL
-           AND COALESCE(latest.occurred_at, l.linked_at) <= $1::timestamptz
+           AND activity.inactive_since <= $1::timestamptz
            AND ($2::uuid IS NULL OR l.id > $2::uuid)
          ORDER BY l.id LIMIT $3`,
-        [cutoff, after ?? null, pageSize + 1],
+        [cutoff, after ?? null, pageSize + 1, inactiveDays],
       );
     return {
       generatedAt: now.toISOString(),
       inactiveDays,
       cutoff,
-      accounts: rows.slice(0, pageSize).map(({ email, lastAccessedAt }) => ({
+      accounts: rows.slice(0, pageSize).map(({ cursor, email, inactiveSince, lastAccessedAt, dormantAt }) => ({
+        id: cursor,
+        inactiveForDays: Math.floor((now.getTime() - inactiveSince.getTime()) / 86_400_000),
         email,
         lastAccessedAt: lastAccessedAt?.toISOString() ?? null,
+        status: dormantAt ? "DORMANT" : "ACTIVE",
+        dormantAt: dormantAt?.toISOString() ?? null,
       })),
       nextCursor: rows.length > pageSize ? rows[pageSize - 1].cursor : null,
     };
@@ -139,5 +144,42 @@ export class MonitoringService {
     const logs = rows.slice(0, 50);
     const last = logs[49];
     return { logs, nextCursor: rows.length > 50 ? `${last.createdAt}_${last.id}` : null };
+  }
+
+  async deleteInactiveAccount(id: string, email: string) {
+    return this.database.transaction(async (manager) => {
+      const [account] = await manager.query(
+        `SELECT u.id FROM users u
+         JOIN user_identity_links l ON l.user_id = u.id
+         WHERE l.id = $1 AND u.email = $2 AND l.status = 'LINKED' AND l.linked_at IS NOT NULL
+         FOR UPDATE OF u, l`,
+        [id, email],
+      );
+      if (!account) throw new ConflictException("Account changed or no longer exists");
+
+      const [eligibility] = await manager.query(
+        `SELECT GREATEST(l.linked_at, u.last_accessed_at)
+                  <= statement_timestamp() - ($2 * interval '24 hours') AS eligible
+         FROM user_identity_links l
+         JOIN users u ON u.id = l.user_id
+         WHERE l.id = $1`,
+        [id, INACTIVE_DAYS],
+      );
+      if (!eligibility?.eligible) throw new ConflictException("Account is no longer inactive");
+
+      const [ownership] = await manager.query(
+        `SELECT EXISTS (SELECT 1 FROM workspaces WHERE created_by = $1)
+          OR EXISTS (SELECT 1 FROM workspace_members WHERE user_id = $1 AND upper(role::text) = 'OWNER') AS blocked`,
+        [account.id],
+      );
+      if (ownership?.blocked) throw new ConflictException("Account has an owned workspace");
+
+      await manager.query("DELETE FROM refresh_sessions WHERE user_id = $1", [account.id]);
+      await manager.query("DELETE FROM oidc_sessions WHERE user_id = $1", [account.id]);
+      await manager.query("DELETE FROM workspace_members WHERE user_id = $1", [account.id]);
+      await manager.query("DELETE FROM user_identity_links WHERE id = $1", [id]);
+      await manager.query("DELETE FROM users WHERE id = $1", [account.id]);
+      return { deleted: true };
+    });
   }
 }

@@ -3,10 +3,13 @@ import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";
 import type { Request } from "express";
 import { ExtractJwt, Strategy } from "passport-jwt";
+import { isUUID } from "class-validator";
+import { DataSource } from "typeorm";
+import { inactiveAccountError, requireActiveUser } from "./require-active-user";
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(config: ConfigService) {
+  constructor(config: ConfigService, private readonly db: DataSource) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: Request) => readCookie(request, "budget-access-token"),
@@ -17,7 +20,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  validate(payload: { sub: string; email: string }) {
+  async validate(payload: { sub: string; email: string }) {
+    if (!isUUID(payload.sub)) throw inactiveAccountError();
+    await requireActiveUser(this.db.manager, payload.sub);
     return { id: payload.sub, email: payload.email };
   }
 }

@@ -125,6 +125,51 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 }
 ```
 
+### 365일 미접속 계정 자동 휴면
+
+마이그레이션 `AddAccountDormancy1796688000006`은 로컬 `users`에 마지막 접속 시각과 휴면 전환 시각을 추가합니다. 기존 `LOGIN`·`APP_OPEN` 로그의 최신 시각을 채우고, 이후에는 로그를 저장하는 트랜잭션에서 해당 시각을 함께 갱신합니다. 과거 로그를 정리해도 마지막 접속 시각은 남습니다. 수집된 접속 기록이 없는 계정은 자동 전환 대상에서 제외됩니다.
+
+운영 API 환경에 아래 값을 설정합니다. 마이그레이션이 적용되고 모든 API 파드가 새 버전으로 교체된 후 배치를 활성화합니다.
+
+| 환경변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `ACCOUNT_DORMANCY_ENABLED` | `false` | `true`로 설정하면 일일 배치를 실행합니다. |
+| `ACCOUNT_DORMANCY_RUN_AT_UTC` | `18:00` | UTC `HH:mm` 실행 시각입니다. 기본 시각은 한국 시간 다음 날 오전 3시입니다. |
+
+배치는 마지막 접속으로부터 정확히 365 × 24시간이 지난 시점부터 씀씀이표 계정을 휴면 처리하고 그 앱의 세션을 무효화합니다. 통합 계정 연결, 공유 가계, 거래 내역과 구성원 권한은 보존합니다. 휴면 해제는 별도 기능입니다.
+
+큐레이션 서버는 기존 서비스 간 인증으로 조회합니다.
+
+```http
+GET /monitoring/v1/inactive-accounts?days=365
+X-Mercury-Curation-Key: <shared-secret>
+```
+
+```json
+{
+  "generatedAt": "2026-12-10T00:00:00.000Z",
+  "inactiveDays": 365,
+  "cutoff": "2025-12-10T00:00:00.000Z",
+  "accounts": [
+    {
+      "id": "7e403f8d-1946-4342-a16c-4017a19ad97d",
+      "email": "member@example.com",
+      "lastAccessedAt": "2025-12-09T08:30:00.000Z",
+      "inactiveForDays": 365,
+      "status": "DORMANT",
+      "dormantAt": "2026-12-09T18:00:00.000Z"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+- `days`는 1~365이며 기본은 30입니다. 페이지당 최대 50건이고 `nextCursor`를 다음 요청의 `after`로 전달합니다. `id`는 기존 수동 삭제에 사용하는 로컬 계정 연결 ID입니다.
+- `ACTIVE`는 휴면 전환 전 상태이며 `dormantAt`은 `null`입니다. `lastAccessedAt`이 `null`이면 조회에서는 연결일을 기준으로 계산하며, 화면에 ‘접속 기록 없음’으로 표시할 수 있습니다. 기본 30일 조회와 수동 삭제는 연결일과 마지막 접속일 중 더 최근 시각을 적용하는 기존 기준을 유지합니다.
+- 조회로는 상태가 바뀌지 않습니다. 수동 삭제의 별도 키, 확인 이메일, 30일 기준 및 가계 소유자 삭제 제한은 그대로 적용됩니다.
+
+PostgreSQL 통합 테스트는 API 빌드 후 격리된 테스트 DB의 URL을 `DORMANCY_TEST_DATABASE_URL`에 지정하고 `node --test apps/api/test/account-dormancy.test.cjs`로 실행합니다.
+
 ### 이미지 빌드와 배포
 
 프론트엔드와 API는 독립 이미지로 빌드되며 동일한 릴리스 태그로 함께 배포됩니다.

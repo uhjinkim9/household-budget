@@ -81,16 +81,13 @@ export class OidcController {
         state,
       );
       this.cookies.clearAttempt(response);
-      this.cookies.setOidcSession(
-        response,
-        result.oidcSessionId,
-        result.kind === "link-required",
-      );
       if (result.kind === "link-required") {
+        this.cookies.setOidcSession(response, result.oidcSessionId, true);
         response.redirect(`${this.webOrigin}/auth/link-account`);
         return;
       }
       const session = await this.auth.issueForUser(result.userId);
+      this.cookies.setOidcSession(response, result.oidcSessionId);
       this.cookies.setAppSession(
         response,
         session.response.accessToken,

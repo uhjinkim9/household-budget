@@ -11,6 +11,7 @@ async function bootstrap() {
       { path: "monitoring/v1/accounts", method: RequestMethod.GET },
       { path: "monitoring/v1/access-logs", method: RequestMethod.GET },
       { path: "monitoring/v1/inactive-accounts", method: RequestMethod.GET },
+      { path: "monitoring/v1/inactive-accounts/delete", method: RequestMethod.POST },
     ],
   });
   app.enableCors({
