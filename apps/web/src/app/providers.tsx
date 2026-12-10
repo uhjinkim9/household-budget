@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hasSession } from "@/lib/auth";
 import { request } from "@/lib/http";
+import { applyLargeText, readLargeText } from "@/lib/text-size";
 
 const appPage = /^\/(home|transactions|reports|savings|payment-methods|members|settings|onboarding\/workspace)(?:\/|$)/;
 
@@ -17,6 +18,10 @@ export function Providers({ children }: { children: ReactNode }) {
         defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
       }),
   );
+
+  useEffect(() => {
+    applyLargeText(readLargeText());
+  }, []);
 
   useEffect(() => {
     const clearExpiredSession = () => queryClient.clear();

@@ -69,7 +69,7 @@ export function PaymentMethodModal({ open, item, workspaceId, onClose, onSave }:
           </Select>
         </FormField>
         <FormField label="표시 이름">
-          <Input name="name" defaultValue={item?.name} placeholder={type === "CASH" ? "예: 생활비 현금" : "예: 신한 딥드림"} required autoFocus />
+          <Input name="name" defaultValue={item?.name} placeholder={type === "CASH" ? "예: 생활비 현금" : "예: 신한 딥드림"} required autoFocus={Boolean(item)} />
         </FormField>
         {isCard && <>
           <FormField label="카드사">

@@ -45,7 +45,7 @@ export default function FeedbackPage() {
     <div className={s.shell}>
       <Sidebar />
       <main>
-        <header className="page-heading">
+        <header className="page-heading settings-heading">
           <div>
             <p>환경설정</p>
             <h1>개발자 문의</h1>

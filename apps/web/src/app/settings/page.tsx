@@ -6,14 +6,20 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
-import { profileApi, type Profile } from "@/lib/profile-api";
+import { currentProfileQuery, profileApi, type Profile } from "@/lib/profile-api";
+import { readLargeText, saveLargeText } from "@/lib/text-size";
 import s from "./page.module.scss";
 import toastStyles from "@/components/ui/TransactionCreatedToast.module.scss";
 export default function SettingsPage() {
+  const queryClient = useQueryClient();
+  const [largeText, setLargeText] = useState(false);
+  useEffect(() => setLargeText(readLargeText()), []);
   const [profile, setProfile] = useState<Profile | null>(null),
     [image, setImage] = useState<string | null>(null),
     [error, setError] = useState(""),
@@ -21,14 +27,14 @@ export default function SettingsPage() {
     [loading, setLoading] = useState(false),
     fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    profileApi
-      .get()
+    queryClient
+      .fetchQuery(currentProfileQuery)
       .then((p) => {
         setProfile(p);
         setImage(p.profileImageUrl);
       })
       .catch((e) => setError(e.message));
-  }, []);
+  }, [queryClient]);
   useEffect(() => {
     if (!message) return;
     const timer = window.setTimeout(() => setMessage(null), 4000);
@@ -40,7 +46,7 @@ export default function SettingsPage() {
     setImage(updated.profileImageUrl);
     const stored = JSON.parse(localStorage.getItem("budget-user") ?? "{}");
     localStorage.setItem("budget-user", JSON.stringify({ ...stored, ...updated }));
-    window.dispatchEvent(new Event("profile-updated"));
+    queryClient.setQueryData(currentProfileQuery.queryKey, updated);
   }
 
   async function selectImage(e: ChangeEvent<HTMLInputElement>) {
@@ -209,32 +215,27 @@ export default function SettingsPage() {
               </FormField>
             </div>
           </section>
-          {profile.provider === "MERCURY_OIDC" && (
-            <>
-              <div className={s.divider} />
-              <section className={s.identitySection}>
-                <div>
-                  <h2>기존 가계부 계정 연결</h2>
-                  <p className={s.description}>
-                    기존 계정의 가계와 거래내역을 이어서 사용합니다. 새
-                    가계를 만들기 전에만 연결할 수 있어요.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => window.location.assign("/auth/link-existing")}
-                >
-                  기존 계정 연결하기
-                </Button>
-              </section>
-            </>
-          )}
           <footer>
             <Button disabled={loading}>
               {loading ? "저장 중…" : "변경사항 저장"}
             </Button>
           </footer>
+          <div className={s.divider} />
+          <section aria-labelledby="display-settings">
+            <h2 id="display-settings">화면 표시</h2>
+            <Checkbox
+              role="switch"
+              checked={largeText}
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                setLargeText(enabled);
+                saveLargeText(enabled);
+              }}
+            >
+              큰 글자 모드
+              <small>이 기기에서 글씨를 더 크게 표시해요.</small>
+            </Checkbox>
+          </section>
         </form>
         {message && (
           <div className={toastStyles.toast} role="status">

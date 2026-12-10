@@ -121,3 +121,10 @@
     text-align: center;
   }
 }
+:global(html[data-large-text]) .summary strong {
+  font-size: 26px;
+}
+
+:global(html[data-large-text]) .table article > strong {
+  font-size: 18px;
+}

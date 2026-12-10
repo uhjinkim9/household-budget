@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "@/components/ui/Select";
 import { api, type Workspace } from "@/lib/api";
+import { currentProfileQuery } from "@/lib/profile-api";
 import s from "./Sidebar.module.scss";
 interface StoredUser {
   name: string;
@@ -14,7 +15,9 @@ export function Sidebar() {
   const pathname = usePathname(),
     queryClient = useQueryClient(),
     [user, setUser] = useState<StoredUser>({ name: "사용자" });
-  const displayName = user.name?.trim() || "사용자";
+  const { data: profile } = useQuery(currentProfileQuery);
+  const displayName = (profile?.name ?? user.name).trim() || "사용자";
+  const profileImageUrl = profile ? profile.profileImageUrl : user.profileImageUrl;
   const { data: active } = useQuery({
     queryKey: ["active-workspace"],
     queryFn: api.getOrCreateWorkspace,
@@ -44,8 +47,6 @@ export function Sidebar() {
       } catch {}
     };
     load();
-    window.addEventListener("profile-updated", load);
-    return () => window.removeEventListener("profile-updated", load);
   }, []);
   function changeWorkspace(id: string) {
     const next = workspaces.find((x) => x.id === id);
@@ -80,8 +81,8 @@ export function Sidebar() {
           aria-label="내 프로필 설정"
           aria-current={pathname === "/settings" ? "page" : undefined}
         >
-          {user.profileImageUrl ? (
-            <img src={user.profileImageUrl} alt="" />
+          {profileImageUrl ? (
+            <img src={profileImageUrl} alt="" />
           ) : (
             <span aria-hidden="true">{displayName.slice(0, 1)}</span>
           )}
@@ -162,8 +163,8 @@ export function Sidebar() {
       </nav>
       <div className={s.bottom}>
         <Link href="/settings" className={s.user}>
-          {user.profileImageUrl ? (
-            <img src={user.profileImageUrl} alt="프로필" />
+          {profileImageUrl ? (
+            <img src={profileImageUrl} alt="프로필" />
           ) : (
             <i>{displayName.slice(0, 1)}</i>
           )}

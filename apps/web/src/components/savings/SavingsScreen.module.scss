@@ -39,6 +39,22 @@
 .card dl { display: grid; gap: 8px; margin: 0 0 14px; }
 .card dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
 .card dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+
+:global(html[data-large-text]) .card {
+  .cardHead span,
+  dl div {
+    font-size: 16px;
+  }
+
+  .cardActions button {
+    font-size: 14px;
+  }
+
+  dd {
+    min-width: 0;
+  }
+}
+
 .card progress {
   appearance: none;
   width: 100%;

@@ -21,3 +21,8 @@ export const profileApi = {
       body: JSON.stringify(body),
     }),
 };
+
+export const currentProfileQuery = {
+  queryKey: ["current-profile"],
+  queryFn: profileApi.get,
+};

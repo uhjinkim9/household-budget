@@ -509,3 +509,6 @@
     text-align: left;
   }
 }
+:global(html[data-large-text]) .summary strong {
+  font-size: 26px;
+}

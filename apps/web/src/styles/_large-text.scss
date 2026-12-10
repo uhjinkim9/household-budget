@@ -1,0 +1,52 @@
+html[data-large-text] {
+  font-size: 18px;
+
+  body {
+    font-size: 18px;
+    line-height: 1.55;
+  }
+
+  main > .page-heading h1 {
+    font-size: 30px;
+  }
+
+  main:has(> .page-heading) :is(h2, h3),
+  [role="dialog"] > header h2 {
+    font-size: 22px !important;
+  }
+
+  :is(main, [role="dialog"]) :is(label, label > span, input, select, textarea, button b) {
+    font-size: 17px !important;
+  }
+
+  :is(main, [role="dialog"]) button:not([aria-label]) {
+    font-size: 17px !important;
+  }
+
+  :is(main, [role="dialog"]) p {
+    font-size: 17px !important;
+  }
+
+  :is(main, [role="dialog"]) :is(small, .page-heading > div > span, .page-heading p) {
+    font-size: 15px !important;
+  }
+
+  .kc-toolbar__title {
+    font-size: 19px !important;
+  }
+
+  .kc-day-cell__number {
+    font-size: 14px !important;
+  }
+
+  @media (max-width: 850px) {
+    main > .page-heading h1 {
+      font-size: 25px;
+    }
+
+    .page-heading > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}

@@ -251,7 +251,7 @@ export function WorkspaceSettingsModal({
     }
   }
   return (
-    <Modal open title={`${workspace.name} 설정`} onClose={onClose}>
+    <Modal open compact title={`${workspace.name} 설정`} onClose={onClose}>
       <div className={s.modal}>
         {error && <p className={s.error}>{error}</p>}
         <nav>

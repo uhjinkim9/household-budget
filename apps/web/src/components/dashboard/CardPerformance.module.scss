@@ -131,3 +131,9 @@
     font-size: 14px;
   }
 }
+:global(html[data-large-text]) .panel {
+  .info em,
+  .list article > strong {
+    font-size: 18px;
+  }
+}
