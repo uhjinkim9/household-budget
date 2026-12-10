@@ -127,6 +127,31 @@ X-Mercury-Curation-Key: <shared-secret>
 - 활동 집계는 설치 이후부터 누적됩니다. 기존 기록에는 실제 수정자를 복원할 정보가 없어 과거 활동은 채우지 않습니다. 미연결 legacy·device 사용자, 조회 및 삭제 작업은 활동에 포함하지 않습니다.
 - 서버에 `MERCURY_CURATION_MONITORING_API_KEY`가 미설정이면 503, 요청 키가 누락되거나 틀리면 401입니다. 응답은 집계값만 포함합니다. Curation Space는 같은 값을 별도 Secret으로 보관합니다.
 
+### 큐레이션 관리자용 미접속 계정 조회
+
+큐레이션 서버에서 클러스터 내부 API Service로 요청합니다.
+
+```http
+GET /monitoring/v1/inactive-accounts
+X-Mercury-Curation-Key: <shared-secret>
+```
+
+```json
+{
+  "generatedAt": "2026-12-10T00:00:00.000Z",
+  "inactiveDays": 30,
+  "cutoff": "2026-11-10T00:00:00.000Z",
+  "accounts": [
+    { "email": "member@example.com", "lastAccessedAt": "2026-11-07T08:30:00.000Z" }
+  ],
+  "nextCursor": null
+}
+```
+
+- 연결된 통합 계정 중 마지막 로그인 또는 앱 접속이 조회 시각 기준 30일 이상 지난 계정을 반환합니다. 접속 로그가 없으면 연결 완료 시각으로 판단하고 `lastAccessedAt`은 `null`입니다. 관리자 화면에는 이 값을 ‘접속 기록 없음’으로 표시하세요.
+- 한 번에 최대 50건이 반환됩니다. `nextCursor`가 있으면 다음 요청의 `after`에 전달하세요. 잘못된 커서는 400, 서버 키 미설정은 503, 요청 키 누락·불일치는 401입니다.
+- 큐레이션 서버의 관리자 인증을 거쳐 이메일을 제공하고, 공유 키는 서버에만 보관하세요. API 응답에는 `Cache-Control: no-store`가 적용됩니다.
+
 ### 로그인과 앱 접속 로그
 
 로그인 및 앱 접속 이벤트는 내부 `user_access_logs` 테이블에 저장합니다. `LOGIN`은 인증 후 앱 세션이 발급됐을 때, `APP_OPEN`은 로그인 상태에서 웹앱을 새로 열거나 새로고침해 인증된 화면에 진입했을 때 남습니다. 탭 내부의 화면 이동과 토큰 갱신은 기록하지 않습니다. 로그에는 계정 ID, 이벤트 유형, 서버 시각만 저장하며 운영 모니터링 응답에는 포함하지 않습니다.

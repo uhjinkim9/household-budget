@@ -30,6 +30,19 @@ export class MonitoringController {
     return this.monitoring.accounts(after, date);
   }
 
+  @Get("inactive-accounts")
+  @UseGuards(MonitoringGuard)
+  @Header("Cache-Control", "no-store")
+  inactiveAccounts(@Query("after") after?: string) {
+    if (after !== undefined && (
+      typeof after !== "string" ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(after) ||
+      after.length !== 36
+    )) {
+      throw new BadRequestException("Invalid cursor");
+    }
+    return this.monitoring.inactiveAccounts(after);
+  }
 
   @Get("access-logs")
   @UseGuards(MonitoringGuard)

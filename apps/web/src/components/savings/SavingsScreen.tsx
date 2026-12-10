@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { MoneyInput } from "@/components/ui/MoneyInput";
+import { Select } from "@/components/ui/Select";
 import { api } from "@/lib/api";
 import { toLocalDateString } from "@/lib/date-parser";
 import { savingsApi, type SavingsPlan } from "@/lib/savings-api";
@@ -135,7 +136,14 @@ export function SavingsScreen() {
           <FormField label="매월 납입액">
             <MoneyInput name="monthlyAmount" required defaultValue={edit?.monthlyAmount} aria-label="매월 납입액" />
           </FormField>
-          <FormField label="이체일 (매월)"><Input name="transferDay" type="number" min={1} max={31} required defaultValue={edit?.transferDay} /></FormField>
+          <FormField label="이체일 (매월)">
+            <Select name="transferDay" required defaultValue={edit?.transferDay ?? ""}>
+              <option value="" disabled>이체일 선택</option>
+              {Array.from({ length: 31 }, (_, index) => (
+                <option key={index + 1} value={index + 1}>{index + 1}일</option>
+              ))}
+            </Select>
+          </FormField>
           <Checkbox name="rollToBusinessDay" defaultChecked={edit?.rollToBusinessDay ?? false}>
             주말·공휴일이면 다음 영업일로 이월
           </Checkbox>

@@ -6,7 +6,12 @@ import { AppModule } from "./app.module";
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api", {
-    exclude: [{ path: "monitoring/v1/usage", method: RequestMethod.GET }, { path: "monitoring/v1/accounts", method: RequestMethod.GET }, { path: "monitoring/v1/access-logs", method: RequestMethod.GET }],
+    exclude: [
+      { path: "monitoring/v1/usage", method: RequestMethod.GET },
+      { path: "monitoring/v1/accounts", method: RequestMethod.GET },
+      { path: "monitoring/v1/access-logs", method: RequestMethod.GET },
+      { path: "monitoring/v1/inactive-accounts", method: RequestMethod.GET },
+    ],
   });
   app.enableCors({
     origin: process.env.WEB_URL ?? "http://localhost:3000",

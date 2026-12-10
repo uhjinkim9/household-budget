@@ -17,6 +17,12 @@ export function SettingsNavigation() {
       >
         가계 관리
       </Link>
+      <Link
+        className={path === "/settings/feedback" ? s.active : ""}
+        href="/settings/feedback"
+      >
+        개발자 문의
+      </Link>
     </nav>
   );
 }

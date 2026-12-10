@@ -88,6 +88,42 @@ export class MonitoringService {
     return { ids, nextCursor: rows.length > 50 ? ids[49] : null, date: date ?? null };
   }
 
+  async inactiveAccounts(after?: string) {
+    const inactiveDays = 30;
+    const pageSize = 50;
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - inactiveDays * 86_400_000).toISOString();
+    const rows: { cursor: string; email: string; lastAccessedAt: Date | null }[] =
+      await this.database.query(
+        `SELECT l.id AS cursor, u.email, latest.occurred_at AS "lastAccessedAt"
+         FROM user_identity_links l
+         JOIN users u ON u.id = l.user_id
+         LEFT JOIN LATERAL (
+           SELECT a.occurred_at
+           FROM user_access_logs a
+           WHERE a.user_id = l.user_id
+             AND a.event_type IN ('LOGIN', 'APP_OPEN')
+           ORDER BY a.occurred_at DESC
+           LIMIT 1
+         ) latest ON true
+         WHERE l.status = 'LINKED' AND l.linked_at IS NOT NULL
+           AND COALESCE(latest.occurred_at, l.linked_at) <= $1::timestamptz
+           AND ($2::uuid IS NULL OR l.id > $2::uuid)
+         ORDER BY l.id LIMIT $3`,
+        [cutoff, after ?? null, pageSize + 1],
+      );
+    return {
+      generatedAt: now.toISOString(),
+      inactiveDays,
+      cutoff,
+      accounts: rows.slice(0, pageSize).map(({ email, lastAccessedAt }) => ({
+        email,
+        lastAccessedAt: lastAccessedAt?.toISOString() ?? null,
+      })),
+      nextCursor: rows.length > pageSize ? rows[pageSize - 1].cursor : null,
+    };
+  }
+
   async accessLogs(after?: { timestamp: string; id: string }) {
     const rows: { id: string; mercuryUserId: string | null; eventType: string; createdAt: string }[] =
       await this.database.query(
