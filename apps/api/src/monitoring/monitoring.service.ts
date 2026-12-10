@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { DataSource } from "typeorm";
 
 const INACTIVE_DAYS = 30;
@@ -94,39 +94,53 @@ export class MonitoringService {
     const pageSize = 50;
     const now = new Date();
     const cutoff = new Date(now.getTime() - inactiveDays * 86_400_000).toISOString();
+    const cursor = after === undefined ? null : this.inactiveAccountCursor(after);
     const rows: {
-      cursor: string; email: string; inactiveSince: Date;
-      lastAccessedAt: Date | null; dormantAt: Date | null;
+      id: string; lastAccessedAt: string;
+      inactiveForDays: number; status: "ACTIVE" | "DORMANT"; dormantAt: string | null;
     }[] =
       await this.database.query(
-        `SELECT l.id AS cursor, u.email, u.last_accessed_at AS "lastAccessedAt", u.dormant_at AS "dormantAt",
-                activity.inactive_since AS "inactiveSince"
+        `SELECT l.mercury_subject AS id, u.account_status AS status,
+                to_char(u.last_accessed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastAccessedAt",
+                floor(extract(epoch FROM ($4::timestamptz - u.last_accessed_at)) / 86400)::int AS "inactiveForDays",
+                to_char(u.dormant_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "dormantAt"
          FROM user_identity_links l
          JOIN users u ON u.id = l.user_id
-         CROSS JOIN LATERAL (
-           SELECT CASE WHEN $4::int = 30 THEN GREATEST(u.last_accessed_at, l.linked_at)
-                       ELSE COALESCE(u.last_accessed_at, l.linked_at) END AS inactive_since
-         ) activity
          WHERE l.status = 'LINKED' AND l.linked_at IS NOT NULL
-           AND activity.inactive_since <= $1::timestamptz
-           AND ($2::uuid IS NULL OR l.id > $2::uuid)
-         ORDER BY l.id LIMIT $3`,
-        [cutoff, after ?? null, pageSize + 1, inactiveDays],
+           AND u.last_accessed_at <= $1::timestamptz
+           AND ($2::timestamptz IS NULL OR (u.last_accessed_at, l.mercury_subject) < ($2::timestamptz, $3::varchar))
+         ORDER BY u.last_accessed_at DESC, l.mercury_subject DESC LIMIT $5`,
+        [cutoff, cursor?.lastAccessedAt ?? null, cursor?.id ?? null, now, pageSize + 1],
       );
+    const accounts = rows.slice(0, pageSize);
+    const last = accounts.at(-1);
     return {
       generatedAt: now.toISOString(),
       inactiveDays,
       cutoff,
-      accounts: rows.slice(0, pageSize).map(({ cursor, email, inactiveSince, lastAccessedAt, dormantAt }) => ({
-        id: cursor,
-        inactiveForDays: Math.floor((now.getTime() - inactiveSince.getTime()) / 86_400_000),
-        email,
-        lastAccessedAt: lastAccessedAt?.toISOString() ?? null,
-        status: dormantAt ? "DORMANT" : "ACTIVE",
-        dormantAt: dormantAt?.toISOString() ?? null,
-      })),
-      nextCursor: rows.length > pageSize ? rows[pageSize - 1].cursor : null,
+      accounts,
+      nextCursor: rows.length > pageSize && last
+        ? Buffer.from(JSON.stringify({ lastAccessedAt: last.lastAccessedAt, id: last.id })).toString("base64url")
+        : null,
     };
+  }
+
+  private inactiveAccountCursor(value: string) {
+    try {
+      if (typeof value !== "string" || value.length > 2400 || !/^[A-Za-z0-9_-]+$/.test(value)) {
+        throw new Error();
+      }
+      const { lastAccessedAt, id } = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+      if (typeof id !== "string" || !id || id.length > 255 || id.includes("\0") ||
+          typeof lastAccessedAt !== "string" || lastAccessedAt.length !== 27 ||
+          !/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(lastAccessedAt) ||
+          new Date(lastAccessedAt).toJSON() !== lastAccessedAt.slice(0, 23) + "Z") {
+        throw new Error();
+      }
+      return { lastAccessedAt: lastAccessedAt as string, id: id as string };
+    } catch {
+      throw new BadRequestException("Invalid cursor");
+    }
   }
 
   async accessLogs(after?: { timestamp: string; id: string }) {

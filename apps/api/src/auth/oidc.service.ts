@@ -21,6 +21,7 @@ import { DataSource, LessThan, Repository, type EntityManager } from "typeorm";
 import { OidcLoginAttempt } from "../entities/oidc-login-attempt.entity";
 import { OidcSession } from "../entities/oidc-session.entity";
 import { requireActiveUser } from "./require-active-user";
+import { AuthService } from "./auth.service";
 import { RefreshSession } from "../entities/refresh-session.entity";
 import {
   IdentityLinkStatus,
@@ -51,6 +52,7 @@ interface OidcClaims {
   aud: string | string[];
   exp: number;
   nonce?: string;
+  auth_time?: number;
   email?: string;
   email_verified?: boolean;
   name?: string;
@@ -87,6 +89,7 @@ export class OidcService {
     private readonly dataSource: DataSource,
     private readonly crypto: OidcTokenCryptoService,
     private readonly identity: MercuryIdentityService,
+    private readonly auth: AuthService,
   ) {
     this.issuer = config.get<string>("OIDC_ISSUER", "").replace(/\/$/, "");
     this.clientId = config.get<string>(
@@ -99,6 +102,7 @@ export class OidcService {
   async begin(
     returnUrl = "/home",
     screen: "login" | "register" = "login",
+    purpose: OidcLoginAttempt["purpose"] = "login",
   ) {
     this.assertConfigured();
     await this.attempts.delete({ expiresAt: LessThan(new Date()) });
@@ -111,6 +115,7 @@ export class OidcService {
         nonce,
         codeVerifier,
         returnUrl: safeAppReturnUrl(returnUrl),
+        purpose,
         expiresAt: new Date(Date.now() + 10 * 60_000),
       }),
     );
@@ -129,6 +134,10 @@ export class OidcService {
       code_challenge: createPkceChallenge(codeVerifier),
       code_challenge_method: "S256",
     }).toString();
+    if (purpose === "reactivate") {
+      url.searchParams.set("prompt", "login");
+      url.searchParams.set("max_age", "0");
+    }
     return { attemptId: attempt.id, url: url.toString() };
   }
 
@@ -166,9 +175,40 @@ export class OidcService {
     )
       throw new UnauthorizedException("Mercury 플랫폼 접근 권한이 없습니다.");
 
-    await this.attempts.delete(attempt.id);
+    const consumed = await this.attempts.delete(attempt.id);
+    if (!consumed.affected) throw new BadRequestException("이미 사용된 로그인 요청입니다.");
 
     const link = await this.links.findOneBy({ mercurySubject: idClaims.sub });
+    if (attempt.purpose === "reactivate") {
+      const authTime = idClaims.auth_time;
+      if (typeof authTime !== "number" || !Number.isInteger(authTime) ||
+          authTime < Math.floor(attempt.createdAt.getTime() / 1000) - 5 ||
+          authTime > Math.floor(Date.now() / 1000) + 60 ||
+          link?.status !== IdentityLinkStatus.LINKED || !link.userId) {
+        throw new UnauthorizedException("휴면 계정의 통합 로그인 재인증을 확인할 수 없습니다.");
+      }
+      const userId = link.userId;
+      return this.dataSource.transaction(async (manager) => {
+        const user = await manager.findOne(User, {
+          where: { id: userId }, lock: { mode: "pessimistic_write" },
+        });
+        const currentLink = await manager.findOneBy(UserIdentityLink, {
+          id: link.id, userId, mercurySubject: idClaims.sub, status: IdentityLinkStatus.LINKED,
+        });
+        if (!currentLink || !user) {
+          throw new UnauthorizedException("통합 계정에 연결된 씀씀이표 계정을 찾을 수 없습니다.");
+        }
+        if (user.accountStatus === "DORMANT") {
+          await manager.update(User, userId, { accountStatus: "ACTIVE", dormantAt: null });
+        }
+        const oidcSession = await this.storeSession(manager, tokens, idClaims.sub, userId);
+        const appSession = await this.auth.issueForUser(userId, manager);
+        return {
+          kind: "reactivated" as const, userId, oidcSessionId: oidcSession.id,
+          returnUrl: attempt.returnUrl, appSession,
+        };
+      });
+    }
     const email = idClaims.email?.trim().toLowerCase() ?? null;
     const linkedUserId = link?.status === IdentityLinkStatus.LINKED ? link.userId : null;
     const existing = !linkedUserId && email ? await this.users.findOneBy({ email }) : null;

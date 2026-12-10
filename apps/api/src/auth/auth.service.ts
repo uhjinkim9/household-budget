@@ -11,7 +11,7 @@ import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as bcrypt from "bcrypt";
 import { createHash, randomBytes, randomInt } from "crypto";
-import { DataSource, LessThan, Repository } from "typeorm";
+import { DataSource, LessThan, Repository, type EntityManager } from "typeorm";
 import { EmailVerification } from "../entities/email-verification.entity";
 import { RefreshSession } from "../entities/refresh-session.entity";
 import { User } from "../entities/user.entity";
@@ -151,7 +151,7 @@ export class AuthService {
       await manager.delete(EmailVerification, { id: pending.id });
       return created;
     });
-    return this.issue(user);
+    return this.issue(user.id);
   }
 
   async login(email: string, password: string) {
@@ -165,7 +165,7 @@ export class AuthService {
       !(await bcrypt.compare(password, user.passwordHash))
     )
       throw new UnauthorizedException("이메일 또는 비밀번호를 확인해주세요.");
-    return this.issue(user);
+    return this.issue(user.id);
   }
 
   async refresh(refreshToken: string) {
@@ -188,33 +188,32 @@ export class AuthService {
     });
   }
 
-  async issueForUser(userId: string) {
-    const user = await this.users.findOneBy({ id: userId });
-    if (!user) throw new UnauthorizedException("사용자를 찾을 수 없습니다.");
-    return this.issue(user);
+  async issueForUser(userId: string, manager?: EntityManager) {
+    return this.issue(userId, true, manager);
   }
 
-  private async issue(user: User) {
+  private async issue(userId: string, oidcLogin = false, manager?: EntityManager) {
     const refreshToken = randomBytes(48).toString("base64url");
     const refreshDays = Number(this.config.get("JWT_REFRESH_DAYS", 30));
-    await this.refreshSessions.delete({ expiresAt: LessThan(new Date()) });
-    const response = await this.db.transaction(async (manager) => {
-      const activeUser = await requireActiveUser(manager, user.id, true);
-      await this.accessHistory.record(user.id, "LOGIN", manager);
-      await manager.insert(RefreshSession, {
-        userId: user.id,
+    const create = async (transaction: EntityManager) => {
+      const activeUser = await requireActiveUser(transaction, userId, true);
+      if (oidcLogin) await this.accessHistory.record(userId, "LOGIN", transaction);
+      await transaction.insert(RefreshSession, {
+        userId,
         tokenHash: this.hashToken(refreshToken),
         expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
       });
       return this.accessResponse(activeUser);
-    });
+    };
+    if (!manager) await this.refreshSessions.delete({ expiresAt: LessThan(new Date()) });
+    const response = manager ? await create(manager) : await this.db.transaction(create);
     return { refreshToken, response };
   }
 
   private accessResponse(user: User) {
     const name = user.name?.trim() || user.email.split("@")[0] || "사용자";
     return {
-      accessToken: this.jwt.sign({ sub: user.id, email: user.email }),
+      accessToken: this.jwt.sign({ sub: user.id, email: user.email, sessionVersion: user.sessionVersion }),
       user: { id: user.id, email: user.email, name },
     };
   }

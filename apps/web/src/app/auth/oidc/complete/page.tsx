@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import {
   publicPost,
+  DormantSessionError,
   removeStoredSession,
   storeSession,
   type AuthResponse,
@@ -10,7 +11,7 @@ import {
 import s from "../../../route-loading.module.scss";
 
 function safeReturnUrl(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+  if (!value || !/^\/(?!\/)/.test(value) || /[\\\u0000-\u0020]/.test(value)) {
     return "/home";
   }
   return value;
@@ -31,7 +32,8 @@ export default function OidcCompletePage() {
         storeSession(session);
         window.location.replace(returnUrl);
       })
-      .catch(() => {
+      .catch((error) => {
+        if (error instanceof DormantSessionError) return;
         removeStoredSession();
         const message = encodeURIComponent(
           "통합 로그인 세션을 생성하지 못했습니다. 다시 로그인해주세요.",

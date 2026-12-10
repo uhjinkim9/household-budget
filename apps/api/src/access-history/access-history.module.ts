@@ -1,11 +1,12 @@
 import { Module } from "@nestjs/common";
 import { AccessHistoryController } from "./access-history.controller";
 import { AccessHistoryService } from "./access-history.service";
-import { AccountDormancyScheduler } from "./account-dormancy.scheduler";
+import { AccountDormancyService } from "./account-dormancy.service";
+import { AccountDormancyController } from "./account-dormancy.controller";
 
 @Module({
-  controllers: [AccessHistoryController],
-  providers: [AccessHistoryService, AccountDormancyScheduler],
+  controllers: [AccessHistoryController, AccountDormancyController],
+  providers: [AccessHistoryService, AccountDormancyService],
   exports: [AccessHistoryService],
 })
 export class AccessHistoryModule {}

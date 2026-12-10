@@ -16,6 +16,7 @@ import { AuthCookieService } from "./auth-cookie.service";
 import { AuthUser } from "./auth-user.decorator";
 import { AuthService } from "./auth.service";
 import { OidcService } from "./oidc.service";
+import { DormantAccountException } from "./require-active-user";
 
 class LinkAccountDto {
   @IsString()
@@ -28,7 +29,7 @@ class RelinkAccountDto extends LinkAccountDto {
   email!: string;
 }
 
-@Controller("auth/oidc")
+@Controller("auth")
 export class OidcController {
   private readonly webOrigin: string;
 
@@ -44,17 +45,29 @@ export class OidcController {
       : config.get<string>("WEB_URL", "http://localhost:3000");
   }
 
-  @Get("login")
+  @Get("oidc/login")
   async login(
     @Query("returnUrl") returnUrl: string | undefined,
+    @Req() request: Request,
     @Res() response: Response,
   ) {
+    if (this.cookies.read(request, "budget-dormant") === "1") {
+      response.redirect(`${this.webOrigin}/profile?dormant=1`);
+      return;
+    }
     const login = await this.oidc.begin(returnUrl);
     this.cookies.setAttempt(response, login.attemptId);
     response.redirect(login.url);
   }
 
-  @Get("register")
+  @Get("dormant/reactivate")
+  async reactivate(@Query("returnTo") returnTo: string | undefined, @Res() response: Response) {
+    const attempt = await this.oidc.begin(returnTo ?? "/profile", "login", "reactivate");
+    this.cookies.setAttempt(response, attempt.attemptId);
+    response.redirect(attempt.url);
+  }
+
+  @Get("oidc/register")
   async register(
     @Query("returnUrl") returnUrl: string | undefined,
     @Res() response: Response,
@@ -64,7 +77,7 @@ export class OidcController {
     response.redirect(registration.url);
   }
 
-  @Get("callback")
+  @Get("oidc/callback")
   async callback(
     @Req() request: Request,
     @Res() response: Response,
@@ -86,8 +99,9 @@ export class OidcController {
         response.redirect(`${this.webOrigin}/auth/link-account`);
         return;
       }
-      const session = await this.auth.issueForUser(result.userId);
+      const session = result.kind === "reactivated" ? result.appSession : await this.auth.issueForUser(result.userId);
       this.cookies.setOidcSession(response, result.oidcSessionId);
+      this.cookies.clearDormant(response);
       this.cookies.setAppSession(
         response,
         session.response.accessToken,
@@ -97,16 +111,24 @@ export class OidcController {
       completeUrl.searchParams.set("returnUrl", result.returnUrl);
       response.redirect(completeUrl.toString());
     } catch (caught) {
+      if (caught instanceof DormantAccountException) {
+        this.cookies.setDormant(response);
+        response.redirect(`${this.webOrigin}/profile?dormant=1`);
+        return;
+      }
       this.cookies.clearAttempt(response);
       const message =
         caught instanceof Error ? caught.message : "OIDC 로그인 실패";
+      const destination = this.cookies.read(request, "budget-dormant") === "1"
+        ? "/profile?dormant=1&"
+        : "/login?";
       response.redirect(
-        `${this.webOrigin}/login?oidcError=${encodeURIComponent(message)}`,
+        `${this.webOrigin}${destination}oidcError=${encodeURIComponent(message)}`,
       );
     }
   }
 
-  @Post("link-account")
+  @Post("oidc/link-account")
   async linkAccount(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -126,7 +148,7 @@ export class OidcController {
   }
 
   @UseGuards(AuthGuard("jwt"))
-  @Post("relink-account")
+  @Post("oidc/relink-account")
   async relinkAccount(
     @AuthUser() user: { id: string },
     @Req() request: Request,

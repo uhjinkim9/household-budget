@@ -18,6 +18,7 @@ let refreshPromise: Promise<boolean> | null = null;
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response = await fetchWithAccessToken(path, init);
   if (response.status === 401) {
+    await rejectDormant(response);
     const refreshed = await refreshAccessToken();
     if (!refreshed) {
       expireSession();
@@ -25,6 +26,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     response = await fetchWithAccessToken(path, init);
     if (response.status === 401) {
+      await rejectDormant(response);
       expireSession();
       throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
     }
@@ -73,7 +75,10 @@ function refreshAccessToken() {
         storeSession(session);
         return true;
       })
-      .catch(() => false)
+      .catch((error) => {
+        if (error instanceof DormantSessionError) throw error;
+        return false;
+      })
       .finally(() => {
         refreshPromise = null;
       });
@@ -94,6 +99,7 @@ function expireSession() {
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
+  await rejectDormant(response);
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = Array.isArray(body.message)
@@ -103,3 +109,16 @@ async function parseResponse<T>(response: Response): Promise<T> {
   }
   return body as T;
 }
+
+async function rejectDormant(response: Response) {
+  if (response.status !== 401) return;
+  const body = await response.clone().json().catch(() => null);
+  if (body?.code !== "ACCOUNT_DORMANT") return;
+  if (typeof window !== "undefined") {
+    removeStoredSession();
+    if (window.location.pathname !== "/profile") window.location.replace("/profile?dormant=1");
+  }
+  throw new DormantSessionError(body.message);
+}
+
+export class DormantSessionError extends Error {}

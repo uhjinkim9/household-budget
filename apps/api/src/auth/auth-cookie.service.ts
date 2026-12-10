@@ -80,6 +80,15 @@ export class AuthCookieService {
     response.clearCookie("budget-oidc-pending", this.options("/api/auth"));
   }
 
+  setDormant(response: Response) {
+    this.clearAll(response);
+    response.cookie("budget-dormant", "1", this.options("/api/auth", this.refreshMaxAge));
+  }
+
+  clearDormant(response: Response) {
+    response.clearCookie("budget-dormant", this.options("/api/auth"));
+  }
+
   private options(path: string, maxAge?: number): CookieOptions {
     return {
       httpOnly: true,

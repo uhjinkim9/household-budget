@@ -32,9 +32,7 @@ export function Providers({ children }: { children: ReactNode }) {
     }
     if (accessRecorded.current || !appPage.test(pathname)) return;
     accessRecorded.current = true;
-    void request<void>("/auth/app-open", { method: "POST" }).catch(() => {
-      accessRecorded.current = false;
-    });
+    void request<void>("/auth/app-open", { method: "POST" }).catch(() => {});
   }, [pathname]);
 
   return (

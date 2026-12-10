@@ -35,13 +35,6 @@ export class MonitoringController {
   @UseGuards(MonitoringGuard)
   @Header("Cache-Control", "no-store")
   inactiveAccounts(@Query("after") after?: string, @Query("days") days?: string) {
-    if (after !== undefined && (
-      typeof after !== "string" ||
-      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(after) ||
-      after.length !== 36
-    )) {
-      throw new BadRequestException("Invalid cursor");
-    }
     if (days !== undefined && (
       typeof days !== "string" || !/^[1-9][0-9]{0,2}$/.test(days) || Number(days) > 365
     )) {

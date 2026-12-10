@@ -127,16 +127,13 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 
 ### 365일 미접속 계정 자동 휴면
 
-마이그레이션 `AddAccountDormancy1796688000006`은 로컬 `users`에 마지막 접속 시각과 휴면 전환 시각을 추가합니다. 기존 `LOGIN`·`APP_OPEN` 로그의 최신 시각을 채우고, 이후에는 로그를 저장하는 트랜잭션에서 해당 시각을 함께 갱신합니다. 과거 로그를 정리해도 마지막 접속 시각은 남습니다. 수집된 접속 기록이 없는 계정은 자동 전환 대상에서 제외됩니다.
+`AddAccountDormancy1796688000006`은 기존 `LOGIN`·`APP_OPEN`의 최신 시각을 백필합니다. `AddDormancyReauthentication1796688000007`은 계정 상태, 세션 버전 및 OIDC 재인증 목적을 추가합니다. 기존 `LOGIN` 이벤트에는 인증 제공자 구분이 없어 수집 당시 기록을 그대로 유지합니다. 새 `LOGIN`은 OIDC 앱 세션 발급 시에만 기록하며, `APP_OPEN`은 로그인한 웹앱 문서에서 첫 앱 화면 진입 시 기록합니다. DB 트리거가 접속 로그와 마지막 접속 요약을 함께 저장합니다.
 
-운영 API 환경에 아래 값을 설정합니다. 마이그레이션이 적용되고 모든 API 파드가 새 버전으로 교체된 후 배치를 활성화합니다.
+Helm의 휴면 CronJob은 기본 매일 오전 3시 15분(KST)에 내부 API Service의 `POST /internal/dormancy/run`을 호출합니다. API는 `X-Internal-Cron-Token`을 `INTERNAL_CRON_TOKEN`과 비교하고 `DORMANCY_ENABLED=true`일 때 전환합니다. 기본 Secret 참조는 씀씀이표 네임스페이스의 `household-budget-secret`입니다. Cron 토큰 키가 없으면 API는 기동하고 배치 호출은 실패합니다.
 
-| 환경변수 | 기본값 | 설명 |
-| --- | --- | --- |
-| `ACCOUNT_DORMANCY_ENABLED` | `false` | `true`로 설정하면 일일 배치를 실행합니다. |
-| `ACCOUNT_DORMANCY_RUN_AT_UTC` | `18:00` | UTC `HH:mm` 실행 시각입니다. 기본 시각은 한국 시간 다음 날 오전 3시입니다. |
+배치는 연결된 통합 계정의 마지막 기록에서 365 × 24시간이 지난 경우 로컬 계정을 잠그고, 로컬 세션 삭제와 상태 변경을 한 트랜잭션으로 처리합니다. 연결일이나 가입일로 누락된 접속일을 대체하지 않습니다. 통합 계정 연결, 공유 가계, 거래 내역과 구성원 권한은 보존합니다.
 
-배치는 마지막 접속으로부터 정확히 365 × 24시간이 지난 시점부터 씀씀이표 계정을 휴면 처리하고 그 앱의 세션을 무효화합니다. 통합 계정 연결, 공유 가계, 거래 내역과 구성원 권한은 보존합니다. 휴면 해제는 별도 기능입니다.
+휴면이 감지되면 프로필에 안내가 표시됩니다. `GET /auth/dormant/reactivate?returnTo=/profile`에서 시작한 별도 OIDC 시도만 새 인증 시각과 기존 Keycloak 연결을 검증하고 로컬 휴면 상태를 해제할 수 있습니다. 새 앱 세션은 휴면 해제와 함께 저장되며, 이전 앱 토큰은 해제 후에도 무효입니다.
 
 큐레이션 서버는 기존 서비스 간 인증으로 조회합니다.
 
@@ -152,21 +149,20 @@ X-Mercury-Curation-Key: <shared-secret>
   "cutoff": "2025-12-10T00:00:00.000Z",
   "accounts": [
     {
-      "id": "7e403f8d-1946-4342-a16c-4017a19ad97d",
-      "email": "member@example.com",
-      "lastAccessedAt": "2025-12-09T08:30:00.000Z",
+      "id": "<keycloak-sub>",
+      "lastAccessedAt": "2025-12-09T08:30:00.000000Z",
       "inactiveForDays": 365,
       "status": "DORMANT",
-      "dormantAt": "2026-12-09T18:00:00.000Z"
+      "dormantAt": "2026-12-09T18:15:00.000000Z"
     }
   ],
   "nextCursor": null
 }
 ```
 
-- `days`는 1~365이며 기본은 30입니다. 페이지당 최대 50건이고 `nextCursor`를 다음 요청의 `after`로 전달합니다. `id`는 기존 수동 삭제에 사용하는 로컬 계정 연결 ID입니다.
-- `ACTIVE`는 휴면 전환 전 상태이며 `dormantAt`은 `null`입니다. `lastAccessedAt`이 `null`이면 조회에서는 연결일을 기준으로 계산하며, 화면에 ‘접속 기록 없음’으로 표시할 수 있습니다. 기본 30일 조회와 수동 삭제는 연결일과 마지막 접속일 중 더 최근 시각을 적용하는 기존 기준을 유지합니다.
-- 조회로는 상태가 바뀌지 않습니다. 수동 삭제의 별도 키, 확인 이메일, 30일 기준 및 가계 소유자 삭제 제한은 그대로 적용됩니다.
+- `days`는 1~365이며 기본은 30입니다. 페이지당 최대 50건이고 `nextCursor`를 다음 요청의 `after`로 전달합니다. 행의 `id`는 Keycloak `sub`입니다.
+- 실제 접속 기록이 있는 계정만 조회합니다. `ACTIVE` 계정의 `dormantAt`은 `null`입니다. 조회에서는 계정 상태를 변경하지 않습니다.
+- 기존 수동 삭제 API의 별도 키, 확인 이메일, 로컬 연결 ID 계약은 유지됩니다. 새 조회 응답의 `id`를 수동 삭제 API에 전달하면 안 됩니다.
 
 PostgreSQL 통합 테스트는 API 빌드 후 격리된 테스트 DB의 URL을 `DORMANCY_TEST_DATABASE_URL`에 지정하고 `node --test apps/api/test/account-dormancy.test.cjs`로 실행합니다.
 

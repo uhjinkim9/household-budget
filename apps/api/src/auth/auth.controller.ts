@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
 import { OidcService } from "./oidc.service";
 import { AuthService } from "./auth.service";
+import { DormantAccountException } from "./require-active-user";
 
 class LoginDto {
   @IsEmail()
@@ -54,14 +55,16 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    await this.oidc.ensureActive(
-      this.cookies.read(request, "budget-oidc-session"),
-    );
-    const session = await this.auth.refresh(
-      this.cookies.read(request, "budget-refresh-token"),
-    );
-    this.cookies.setAccessToken(response, session.accessToken);
-    return { user: session.user };
+    try {
+      if (this.cookies.read(request, "budget-dormant") === "1") throw new DormantAccountException();
+      await this.oidc.ensureActive(this.cookies.read(request, "budget-oidc-session"));
+      const session = await this.auth.refresh(this.cookies.read(request, "budget-refresh-token"));
+      this.cookies.setAccessToken(response, session.accessToken);
+      return { user: session.user };
+    } catch (error) {
+      if (error instanceof DormantAccountException) this.cookies.setDormant(response);
+      throw error;
+    }
   }
 
   @Post("logout")

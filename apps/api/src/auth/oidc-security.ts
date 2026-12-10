@@ -5,7 +5,7 @@ export function createPkceChallenge(verifier: string) {
 }
 
 export function safeAppReturnUrl(value?: string) {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : "/home";
+  return typeof value === "string" && /^\/(?!\/)/.test(value) && !/[\\\u0000-\u0020]/.test(value) ? value : "/home";
 }
 
 export function hasAudience(

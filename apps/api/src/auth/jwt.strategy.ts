@@ -5,24 +5,30 @@ import type { Request } from "express";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { isUUID } from "class-validator";
 import { DataSource } from "typeorm";
-import { inactiveAccountError, requireActiveUser } from "./require-active-user";
+import { DormantAccountException, inactiveAccountError, requireActiveUser } from "./require-active-user";
+import { AuthCookieService } from "./auth-cookie.service";
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(config: ConfigService, private readonly db: DataSource) {
+  constructor(config: ConfigService, private readonly db: DataSource, private readonly cookies: AuthCookieService) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: Request) => readCookie(request, "budget-access-token"),
         ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
+      passReqToCallback: true,
       secretOrKey: config.get("JWT_SECRET") ?? "dev-only-secret",
     });
   }
 
-  async validate(payload: { sub: string; email: string }) {
+  async validate(request: Request, payload: { sub: string; email: string; sessionVersion?: number }) {
     if (!isUUID(payload.sub)) throw inactiveAccountError();
-    await requireActiveUser(this.db.manager, payload.sub);
+    const user = await requireActiveUser(this.db.manager, payload.sub).catch((error: unknown) => {
+      if (error instanceof DormantAccountException && request.res) this.cookies.setDormant(request.res);
+      throw error;
+    });
+    if ((payload.sessionVersion ?? 0) !== user.sessionVersion) throw inactiveAccountError();
     return { id: payload.sub, email: payload.email };
   }
 }

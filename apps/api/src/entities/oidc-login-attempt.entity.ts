@@ -38,6 +38,8 @@ export class OidcLoginAttempt {
     comment: "로그인 완료 후 앱 내부 이동 경로",
   })
   returnUrl!: string;
+  @Column({ type: "varchar", length: 10, default: "login" })
+  purpose!: "login" | "reactivate";
   @Index()
   @Column({
     name: "expires_at",

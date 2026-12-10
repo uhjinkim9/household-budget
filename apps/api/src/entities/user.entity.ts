@@ -55,4 +55,10 @@ export class User extends TimestampEntity {
 
   @Column({ name: "last_accessed_at", type: "timestamptz", nullable: true })
   lastAccessedAt!: Date | null;
+
+  @Column({ name: "account_status", type: "varchar", length: 8, default: "ACTIVE" })
+  accountStatus!: "ACTIVE" | "DORMANT";
+
+  @Column({ name: "session_version", type: "integer", default: 0 })
+  sessionVersion!: number;
 }
