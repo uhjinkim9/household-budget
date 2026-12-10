@@ -5,7 +5,7 @@ import { ConfigService } from "@nestjs/config";
 export class FeedbackService {
   constructor(private readonly config: ConfigService) {}
 
-  async submit(email: string, message: string) {
+  async submit(user: { id: string; email: string }, message: string) {
     const configuredUrl = this.config.get<string>("DEVELOPER_DISCORD_WEBHOOK_URL")?.trim();
     if (!configuredUrl) {
       throw new ServiceUnavailableException("개발자 문의 채널이 아직 설정되지 않았어요.");
@@ -23,6 +23,15 @@ export class FeedbackService {
       throw new ServiceUnavailableException("개발자 문의 채널 설정을 확인해 주세요.");
     }
 
+    const content = [
+      "🛠️ **개발자 요청**",
+      "앱: **씀씀이표**",
+      `작성자 이메일: ${user.email}`,
+      `요청자 ID: \`${user.id}\``,
+      "",
+      message,
+    ].join("\n");
+
     try {
       const response = await fetch(webhook, {
         method: "POST",
@@ -30,7 +39,7 @@ export class FeedbackService {
         signal: AbortSignal.timeout(5000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: `**씀씀이표 개발자 문의**\n작성자 이메일: ${email}\n\n${message}`,
+          content,
           allowed_mentions: { parse: [] },
         }),
       });

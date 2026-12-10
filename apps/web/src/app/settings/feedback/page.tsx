@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/Button";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { FormField } from "@/components/ui/FormField";
 import { Textarea } from "@/components/ui/Textarea";
 import { request } from "@/lib/http";
@@ -10,12 +11,17 @@ import s from "../page.module.scss";
 
 export default function FeedbackPage() {
   const [message, setMessage] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function confirmSubmission(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!sending && message.trim()) setConfirming(true);
+  }
+
+  async function submit() {
     if (sending || !message.trim()) return;
     setSending(true);
     setSent(false);
@@ -31,6 +37,7 @@ export default function FeedbackPage() {
       setError(error instanceof Error ? error.message : "문의를 보내지 못했어요.");
     } finally {
       setSending(false);
+      setConfirming(false);
     }
   }
 
@@ -45,7 +52,7 @@ export default function FeedbackPage() {
             <span>불편한 점이나 추가하고 싶은 기능을 알려주세요.</span>
           </div>
         </header>
-        <form className={s.card} onSubmit={submit}>
+        <form className={s.card} onSubmit={confirmSubmission}>
           {sent && <p className={s.success} role="status">문의를 보냈어요.</p>}
           {error && <p className={s.error} role="alert">{error}</p>}
           <FormField label="문의 내용">
@@ -59,7 +66,7 @@ export default function FeedbackPage() {
             />
           </FormField>
           <small className={s.description}>
-            문의 내용과 계정 이메일이 개발자에게 전달돼요.
+            문의 내용과 계정 이메일, 요청자 ID가 개발자에게 전달돼요.
             <br />
             기능 요청은 검토 후 반영 여부를 결정해요. 질문에 대한 답변은 계정 이메일로 보내드릴 수 있어요.
           </small>
@@ -70,6 +77,17 @@ export default function FeedbackPage() {
           </footer>
         </form>
       </main>
+      <ConfirmModal
+        open={confirming}
+        title="개발자에게 문의를 보낼까요?"
+        description="작성한 내용과 계정 이메일, 요청자 ID가 개발자에게 전달돼요."
+        confirmLabel="보내기"
+        loading={sending}
+        onConfirm={submit}
+        onClose={() => {
+          if (!sending) setConfirming(false);
+        }}
+      />
     </div>
   );
 }

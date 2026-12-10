@@ -19,7 +19,7 @@ export class FeedbackController {
   constructor(private readonly feedback: FeedbackService) {}
 
   @Post()
-  submit(@AuthUser() user: { email: string }, @Body() body: CreateFeedbackDto) {
-    return this.feedback.submit(user.email, body.message);
+  submit(@AuthUser() user: { id: string; email: string }, @Body() body: CreateFeedbackDto) {
+    return this.feedback.submit(user, body.message);
   }
 }
