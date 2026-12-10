@@ -103,58 +103,9 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 
 ## 배포
 
-### Curation Space 운영 모니터링
-
-클러스터 내부 API Service에 `GET /monitoring/v1/usage?days=30&to=2026-12-08`로 요청합니다. 이 경로는 일반 API의 `/api` 접두사 없이 제공됩니다. `days`는 1~90일(기본 30), `to`는 포함할 마지막 날짜(기본 KST 오늘)입니다.
-
-```http
-GET /monitoring/v1/usage?days=1&to=2026-12-08
-X-Mercury-Curation-Key: <shared-secret>
-```
-
-```json
-{
-  "generatedAt": "2026-12-08T00:00:00.000Z",
-  "timezone": "Asia/Seoul",
-  "range": { "startDate": "2026-12-08", "endDate": "2026-12-08", "days": 1 },
-  "totals": { "registeredUsers": 120, "activeUsers": 8 },
-  "daily": [{ "date": "2026-12-08", "activeUsers": 8, "newUsers": 1 }]
-}
-```
-
-- `registeredUsers`는 현재 로컬 계정이 존재하고 Mercury 연결이 완료된 전체 사용자 수입니다. `newUsers`는 이 사용자들의 최초 서비스 동기화 기록(`user_identity_links.created_at`)을 KST 일자별로 집계합니다.
-- `activeUsers`는 연결된 Mercury 사용자 중 거래(예산 포함), 카테고리, 메모, 결제 수단을 생성·수정하거나 가계를 생성한 고유 사용자 수입니다. 기록에 입력한 날짜 대신 API 저장 시각을 사용합니다. 일별 집계는 같은 날 한 번, 전체 집계는 조회 기간에 한 번만 셉니다. 활동 없는 날짜도 0으로 표시합니다.
-- 활동 집계는 설치 이후부터 누적됩니다. 기존 기록에는 실제 수정자를 복원할 정보가 없어 과거 활동은 채우지 않습니다. 미연결 legacy·device 사용자, 조회 및 삭제 작업은 활동에 포함하지 않습니다.
-- 서버에 `MERCURY_CURATION_MONITORING_API_KEY`가 미설정이면 503, 요청 키가 누락되거나 틀리면 401입니다. 응답은 집계값만 포함합니다. Curation Space는 같은 값을 별도 Secret으로 보관합니다.
-
-### 큐레이션 관리자용 미접속 계정 조회
-
-큐레이션 서버에서 클러스터 내부 API Service로 요청합니다.
-
-```http
-GET /monitoring/v1/inactive-accounts
-X-Mercury-Curation-Key: <shared-secret>
-```
-
-```json
-{
-  "generatedAt": "2026-12-10T00:00:00.000Z",
-  "inactiveDays": 30,
-  "cutoff": "2026-11-10T00:00:00.000Z",
-  "accounts": [
-    { "email": "member@example.com", "lastAccessedAt": "2026-11-07T08:30:00.000Z" }
-  ],
-  "nextCursor": null
-}
-```
-
-- 연결된 통합 계정 중 마지막 로그인 또는 앱 접속이 조회 시각 기준 30일 이상 지난 계정을 반환합니다. 접속 로그가 없으면 연결 완료 시각으로 판단하고 `lastAccessedAt`은 `null`입니다. 관리자 화면에는 이 값을 ‘접속 기록 없음’으로 표시하세요.
-- 한 번에 최대 50건이 반환됩니다. `nextCursor`가 있으면 다음 요청의 `after`에 전달하세요. 잘못된 커서는 400, 서버 키 미설정은 503, 요청 키 누락·불일치는 401입니다.
-- 큐레이션 서버의 관리자 인증을 거쳐 이메일을 제공하고, 공유 키는 서버에만 보관하세요. API 응답에는 `Cache-Control: no-store`가 적용됩니다.
-
 ### 로그인과 앱 접속 로그
 
-로그인 및 앱 접속 이벤트는 내부 `user_access_logs` 테이블에 저장합니다. `LOGIN`은 인증 후 앱 세션이 발급됐을 때, `APP_OPEN`은 로그인 상태에서 웹앱을 새로 열거나 새로고침해 인증된 화면에 진입했을 때 남습니다. 탭 내부의 화면 이동과 토큰 갱신은 기록하지 않습니다. 로그에는 계정 ID, 이벤트 유형, 서버 시각만 저장하며 운영 모니터링 응답에는 포함하지 않습니다.
+로그인 및 앱 접속 이벤트는 내부 `user_access_logs` 테이블에 저장합니다. `LOGIN`은 인증 후 앱 세션이 발급됐을 때, `APP_OPEN`은 로그인 상태에서 웹앱을 새로 열거나 새로고침해 인증된 화면에 진입했을 때 남습니다. 탭 내부의 화면 이동과 토큰 갱신은 기록하지 않습니다. 로그에는 계정 ID, 이벤트 유형, 서버 시각만 저장합니다.
 
 로그인한 사용자는 `GET /api/auth/access-history?limit=30&type=LOGIN`으로 본인의 최근 이력을 조회할 수 있습니다. 쿠키 기반 앱 세션이 필요하며 `limit`은 1~100건(기본 30건)입니다. `type`을 생략하면 로그인과 앱 접속을 함께 조회합니다. 응답은 최신순이며 UTC 시각을 반환합니다.
 
