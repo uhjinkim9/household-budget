@@ -73,7 +73,7 @@
 .mobileLabel {
   display: none;
 }
-.sidebar nav .mobileSettings {
+.mobileProfile {
   display: none;
 }
 .sidebar nav a:hover,
@@ -155,7 +155,6 @@
   .workspaceSwitcher {
     flex: 1 1 auto;
     min-width: 0;
-    max-width: 340px;
     padding: 0;
   }
   .sidebar nav {
@@ -188,16 +187,36 @@
     font-size: 19px;
     line-height: 1;
   }
-  .sidebar nav .mobileSettings {
-    display: flex;
+  .mobileProfile {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
   }
-  .sidebar nav .membersLink,
-  .sidebar nav .savingsLink {
+  .mobileProfile img,
+  .mobileProfile span {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+  }
+  .mobileProfile img { object-fit: cover; }
+  .mobileProfile span {
+    display: grid;
+    place-items: center;
+    background: #dce7db;
+    color: $green;
+    font-weight: 800;
+  }
+  .mobileProfile[aria-current="page"] {
+    box-shadow: inset 0 0 0 2px #f1bf65;
+  }
+  .sidebar nav .membersLink {
     display: none;
   }
   .sidebar nav a:hover,
-  .sidebar nav .active,
-  .sidebar nav .mobileActive {
+  .sidebar nav .active {
     background: #e7f2eb;
     color: $green;
   }

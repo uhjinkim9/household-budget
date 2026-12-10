@@ -74,6 +74,18 @@ export function Sidebar() {
           placeholder="가계 선택"
           aria-label="가계 선택"
         />
+        <Link
+          href="/settings"
+          className={s.mobileProfile}
+          aria-label="내 프로필 설정"
+          aria-current={pathname === "/settings" ? "page" : undefined}
+        >
+          {user.profileImageUrl ? (
+            <img src={user.profileImageUrl} alt="" />
+          ) : (
+            <span aria-hidden="true">{displayName.slice(0, 1)}</span>
+          )}
+        </Link>
       </div>
       <nav>
         {active?.role !== "VIEWER" && (
@@ -101,13 +113,7 @@ export function Sidebar() {
         {active?.role !== "VIEWER" && (
           <Link
             href="/reports"
-            className={
-              pathname === "/reports"
-                ? s.active
-                : pathname.startsWith("/savings")
-                  ? s.mobileActive
-                  : ""
-            }
+            className={pathname === "/reports" ? s.active : ""}
             title="지출 리포트"
             aria-current={pathname === "/reports" ? "page" : undefined}
           >
@@ -119,11 +125,12 @@ export function Sidebar() {
         {active?.role !== "VIEWER" && (
           <Link
             href="/savings"
-            className={`${s.savingsLink} ${pathname.startsWith("/savings") ? s.active : ""}`}
+            className={pathname.startsWith("/savings") ? s.active : ""}
             aria-current={pathname.startsWith("/savings") ? "page" : undefined}
           >
             <NavIcon name="savings" />
-            <span>저축 관리</span>
+            <span className={s.desktopLabel}>저축 관리</span>
+            <span className={s.mobileLabel}>저축</span>
           </Link>
         )}
         {active?.role === "OWNER" && (
@@ -152,15 +159,6 @@ export function Sidebar() {
             </Link>
           </>
         )}
-        <Link
-          href="/settings"
-          className={`${s.mobileSettings} ${pathname.startsWith("/settings") ? s.active : ""}`}
-          title="설정"
-          aria-current={pathname.startsWith("/settings") ? "page" : undefined}
-        >
-          <NavIcon name="settings" />
-          <span className={s.mobileLabel}>설정</span>
-        </Link>
       </nav>
       <div className={s.bottom}>
         <Link href="/settings" className={s.user}>
