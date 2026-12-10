@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -44,6 +45,7 @@ export function PaymentMethodModal({ open, item, workspaceId, onClose, onSave }:
         cardIssuer: isCard ? String(data.get("cardIssuer")) : null,
         targetPerformance: isCard ? Number(data.get("targetPerformance") || 0) : null,
         billingDay: type === "CREDIT_CARD" ? billingDayNumber : null,
+        rollToBusinessDay: type === "CREDIT_CARD" ? data.has("rollToBusinessDay") : undefined,
         annualFee: type === "CREDIT_CARD" ? Number(data.get("annualFee") || 0) : null,
       });
       onClose();
@@ -94,6 +96,9 @@ export function PaymentMethodModal({ open, item, workspaceId, onClose, onSave }:
               <MoneyInput name="annualFee" defaultValue={item?.annualFee ?? 0} required />
             </FormField>
           </div>
+          <Checkbox name="rollToBusinessDay" defaultChecked={item?.rollToBusinessDay ?? true}>
+            주말·공휴일이면 다음 영업일로 이월
+          </Checkbox>
         </>}
         <div className={s.actions}>
           <Button type="button" variant="ghost" onClick={onClose}>취소</Button>

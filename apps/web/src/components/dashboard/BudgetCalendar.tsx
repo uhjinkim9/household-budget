@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
   KoreanCalendar,
   type CalendarEvent,
@@ -9,7 +10,7 @@ import {
   type DropdownActionPayload,
 } from "calendar-mercury-lab";
 import { api } from "@/lib/api";
-import { occurrenceInMonth } from "@/lib/recurring-transaction";
+import { businessDayOccurrence, occurrenceInMonth } from "@/lib/recurring-transaction";
 import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
@@ -21,6 +22,11 @@ const colors: Record<TransactionType, string> = {
   VARIABLE: "#e49758",
 };
 const balanceDeductionColor = "#78a994";
+const holidayQuery = (year: number) => ({
+  queryKey: ["calendar-holidays", year],
+  queryFn: () => api.holidays(year),
+  staleTime: 60 * 60_000,
+});
 
 export function BudgetCalendar({
   items,
@@ -53,6 +59,20 @@ export function BudgetCalendar({
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
+  const queryClient = useQueryClient();
+  const fetchHolidays = useCallback(
+    (year: number) => queryClient.fetchQuery(holidayQuery(year)),
+    [queryClient],
+  );
+  const hasRollover = items.some((item) =>
+    item.type === "FIXED" && item.recurrenceRule === "MONTHLY" && item.rollToBusinessDay,
+  );
+  const holidayQueries = useQueries({
+    queries: hasRollover ? [-1, 0, 1, 2].map((offset) => holidayQuery(calendarYear + offset)) : [],
+  });
+  const holidayDates = new Set(holidayQueries.flatMap(
+    ({ data }) => (data ?? []).map((holiday) => holiday.date),
+  ));
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -108,8 +128,10 @@ export function BudgetCalendar({
     return Array.from({ length: 36 }, (_, index) => {
       const year = calendarYear - 1 + Math.floor(index / 12);
       const month = String(index % 12 + 1).padStart(2, "0");
-      const date = occurrenceInMonth(item, `${year}-${month}-01`);
-      return date ? [{ ...event, id: `${item.id}_${date}`, start: date, end: date, recurrence: undefined }] : [];
+      const scheduled = occurrenceInMonth(item, `${year}-${month}-01`);
+      if (!scheduled) return [];
+      const date = item.rollToBusinessDay ? businessDayOccurrence(scheduled, holidayDates) : scheduled;
+      return [{ ...event, id: `${item.id}_${scheduled}`, start: date, end: date, recurrence: undefined }];
     }).flat();
   });
   const noteEvents: CalendarEvent[] = notes.map((note) => ({
@@ -124,10 +146,10 @@ export function BudgetCalendar({
   const events = [...noteEvents, ...transactionEvents];
 
   function findTransaction(event: CalendarEvent) {
-    const originalId = event.id.split("_")[0];
+    const [originalId, scheduledOccurrenceDate] = event.id.split("_");
     const item = uniqueItems.find((item) => item.id === originalId);
     if (item?.type === "FIXED" && item.recurrenceRule === "MONTHLY") {
-      return { ...item, seriesDate: item.date, date: event.start.slice(0, 10) };
+      return { ...item, seriesDate: item.date, scheduledOccurrenceDate, date: event.start.slice(0, 10) };
     }
     return item;
   }
@@ -248,7 +270,7 @@ export function BudgetCalendar({
         onEventClick={selectEvent}
         onDropdownAction={dropdownAction}
         renderDropdown={menu}
-        fetchHolidays={api.holidays}
+        fetchHolidays={fetchHolidays}
       />
       <Modal
         open={Boolean(duplicatePicker)}

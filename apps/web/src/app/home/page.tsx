@@ -167,7 +167,8 @@ export default function Dashboard() {
   }
   async function remove(scope?: RecurrenceDeleteScope) {
     if (!workspaceId || !selected) return;
-    await api.deleteTransaction(selected.id, workspaceId, scope, scope ? selected.date : undefined);
+    await api.deleteTransaction(selected.id, workspaceId, scope,
+      scope ? selected.scheduledOccurrenceDate ?? selected.date : undefined);
     await qc.invalidateQueries({ queryKey: ["transactions", workspaceId] });
     await qc.invalidateQueries({
       queryKey: ["dashboard-balance", workspaceId],
@@ -202,8 +203,8 @@ export default function Dashboard() {
     setCalendarDeleteLoading(true);
     try {
       if (calendarDeleteTarget.kind === "transaction") {
-        const { id, date } = calendarDeleteTarget.item;
-        await api.deleteTransaction(id, workspaceId, scope, scope ? date : undefined);
+        const { id, date, scheduledOccurrenceDate } = calendarDeleteTarget.item;
+        await api.deleteTransaction(id, workspaceId, scope, scope ? scheduledOccurrenceDate ?? date : undefined);
         await qc.invalidateQueries({
           queryKey: ["transactions", workspaceId],
         });
@@ -328,6 +329,7 @@ export default function Dashboard() {
         }}
       />
       <TransactionModal
+        workspaceId={workspaceId}
         key={`${selected?.id ?? `${type}-${date}`}-${copyMode ? "copy" : "edit"}`}
         type={type}
         date={date}

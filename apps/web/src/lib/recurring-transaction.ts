@@ -8,3 +8,13 @@ export function occurrenceInMonth(item: Transaction, month: string) {
       || item.recurrenceExceptions?.includes(date)) return undefined;
   return date;
 }
+
+export function businessDayOccurrence(scheduledDate: string, holidays: ReadonlySet<string>) {
+  const cursor = new Date(`${scheduledDate}T00:00:00Z`);
+  let date = scheduledDate;
+  while (cursor.getUTCDay() === 0 || cursor.getUTCDay() === 6 || holidays.has(date)) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    date = cursor.toISOString().slice(0, 10);
+  }
+  return date;
+}

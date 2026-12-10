@@ -18,6 +18,7 @@ export interface TransactionFoodItem {
   expirationDate?: string | null;
 }
 export interface Transaction {
+  savingsPlanId?: string | null;
   id: string;
   workspaceId: string;
   paymentMethodId?: string;
@@ -28,9 +29,11 @@ export interface Transaction {
   memo?: string | null;
   date: string;
   recurrenceRule?: string;
+  rollToBusinessDay?: boolean;
   recurrenceStopDate?: string | null;
   recurrenceExceptions?: string[];
   seriesDate?: string;
+  scheduledOccurrenceDate?: string;
   balanceMode?: BalanceMode | null;
   isPerformanceExcluded?: boolean;
   foodItems?: TransactionFoodItem[];
@@ -45,6 +48,7 @@ export interface PaymentMethod {
   type: PaymentMethodType;
   cardIssuer?: string | null;
   billingDay?: number | null;
+  rollToBusinessDay?: boolean;
   targetPerformance?: number | null;
   annualFee?: number | null;
   createdAt?: string;

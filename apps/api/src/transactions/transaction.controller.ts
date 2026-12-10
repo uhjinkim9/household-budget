@@ -75,6 +75,10 @@ class CreateDto {
   @IsUUID()
   paymentMethodId?: string;
 
+  @IsOptional()
+  @IsUUID()
+  savingsPlanId?: string;
+
   @IsEnum(TransactionType)
   type!: TransactionType;
 
@@ -98,6 +102,10 @@ class CreateDto {
   @IsOptional()
   @IsString()
   recurrenceRule?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  rollToBusinessDay?: boolean;
 
   @IsOptional()
   @IsEnum(BalanceMode)
@@ -143,7 +151,9 @@ export class TransactionController {
     return this.transactions.create({
       ...dto,
       paymentMethodId: dto.paymentMethodId ?? null,
+      savingsPlanId: dto.savingsPlanId ?? null,
       recurrenceRule: dto.recurrenceRule ?? null,
+      rollToBusinessDay: dto.type === TransactionType.FIXED && dto.rollToBusinessDay === true,
       memo: dto.memo?.trim() || null,
       balanceMode:
         dto.type === TransactionType.BALANCE
@@ -163,7 +173,9 @@ export class TransactionController {
     return this.transactions.update(id, dto.workspaceId, {
       ...dto,
       paymentMethodId: dto.paymentMethodId ?? null,
+      savingsPlanId: dto.savingsPlanId ?? null,
       recurrenceRule: dto.recurrenceRule ?? null,
+      rollToBusinessDay: dto.type === TransactionType.FIXED ? dto.rollToBusinessDay ?? undefined : false,
       memo: dto.memo?.trim() || null,
       balanceMode:
         dto.type === TransactionType.BALANCE

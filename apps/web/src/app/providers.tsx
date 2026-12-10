@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hasSession } from "@/lib/auth";
 import { request } from "@/lib/http";
 
-const appPage = /^\/(home|transactions|reports|payment-methods|members|settings|onboarding\/workspace)(?:\/|$)/;
+const appPage = /^\/(home|transactions|reports|savings|payment-methods|members|settings|onboarding\/workspace)(?:\/|$)/;
 
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();

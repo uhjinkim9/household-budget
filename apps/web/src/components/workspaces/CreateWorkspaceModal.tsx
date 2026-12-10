@@ -30,7 +30,10 @@ export function CreateWorkspaceModal({ onClose, onCreated }: {
   const [name, setName] = useState("");
   const [editedCategories, setCategories] = useState<WorkspaceSetup["categories"]>();
   const categories = editedCategories ?? defaults.data ?? [];
-  const [paymentMethods, setPaymentMethods] = useState<WorkspaceSetup["paymentMethods"]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<WorkspaceSetup["paymentMethods"]>([
+    { name: "현금", type: "CASH" },
+    { name: "이체", type: "BANK_ACCOUNT" },
+  ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

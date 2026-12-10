@@ -83,8 +83,14 @@ export class Transaction extends TimestampEntity {
   })
   recurrenceRule!: string | null;
 
+  @Column({ name: "roll_to_business_day", type: "boolean", default: false })
+  rollToBusinessDay!: boolean;
+
   @Column({ name: "recurrence_stop_date", type: "date", nullable: true })
   recurrenceStopDate!: string | null;
+
+  @Column({ name: "savings_plan_id", type: "uuid", nullable: true })
+  savingsPlanId!: string | null;
 
   @Column({ name: "recurrence_exceptions", type: "text", array: true, default: () => "'{}'" })
   recurrenceExceptions!: string[];

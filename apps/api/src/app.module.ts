@@ -1,8 +1,12 @@
 import { Module } from "@nestjs/common";
+import { AddBusinessDayRollover1796688000005 } from "./database/migrations/1796688000005-AddBusinessDayRollover";
+import { SavingsModule } from "./savings/savings.module";
+import { AddSavingsPlans1796688000004 } from "./database/migrations/1796688000004-AddSavingsPlans";
 import { AddRecurringDeletionScopes1796688000003 } from "./database/migrations/1796688000003-AddRecurringDeletionScopes";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ScheduleModule } from "@nestjs/schedule";
+import { DataSource } from "typeorm";
 import { AuthModule } from "./auth/auth.module";
 import { WorkspaceModule } from "./workspaces/workspace.module";
 import { TransactionModule } from "./transactions/transaction.module";
@@ -29,11 +33,37 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
+      dataSourceFactory: async (options) => {
+        if (!options) throw new Error("Database options are required");
+        if (!options.synchronize || !options.migrationsRun) {
+          return new DataSource(options).initialize();
+        }
+
+        // Development schema bootstrap must precede migrations that reference entities.
+        const source = new DataSource({ ...options, synchronize: false, migrationsRun: false });
+        await source.initialize();
+        try {
+          const [schema] = await source.query(
+            `SELECT to_regclass('users') IS NOT NULL
+                AND to_regclass('user_identity_links') IS NOT NULL
+                AND to_regclass('transactions') IS NOT NULL
+                AND to_regclass('workspaces') IS NOT NULL AS ready`,
+          );
+          if (!schema.ready) await source.synchronize();
+          await source.runMigrations();
+          return source;
+        } catch (error) {
+          await source.destroy();
+          throw error;
+        }
+      },
       useFactory: (c: ConfigService) => ({
         type: "postgres",
         url: c.getOrThrow<string>("DATABASE_URL"),
         autoLoadEntities: true,
         migrations: [
+          AddBusinessDayRollover1796688000005,
+          AddSavingsPlans1796688000004,
           AddRecurringDeletionScopes1796688000003,
           DropNotificationImportTables1796438400000,
           CreateMercuryUsageActivity1796688000000,
@@ -43,14 +73,15 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
         synchronize:
           c.get<string>("DB_SYNCHRONIZE", "false") === "true" &&
           c.get("NODE_ENV") !== "production",
-        migrationsRun: c.get<string>("DB_MIGRATIONS_RUN", "true") === "true",
         // synchronize: true,
+        migrationsRun: c.get<string>("DB_MIGRATIONS_RUN", "true") === "true",
         logging: c.get<string>("DB_LOGGING", "false") === "true",
       }),
     }),
     ScheduleModule.forRoot(),
     AuthModule,
     WorkspaceModule,
+    SavingsModule,
     TransactionModule,
     PaymentMethodModule,
     DashboardModule,

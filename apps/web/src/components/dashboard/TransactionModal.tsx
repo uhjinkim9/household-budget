@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { savingsApi } from "@/lib/savings-api";
+import { api } from "@/lib/api";
+import Link from "next/link";
 import type {
   PaymentMethod,
   RecurrenceDeleteScope,
@@ -34,12 +38,15 @@ export interface TransactionFormValue {
   memo?: string;
   date: string;
   paymentMethodId?: string;
+  rollToBusinessDay?: boolean;
+  savingsPlanId?: string;
   balanceMode?: "CUMULATIVE" | "MONTHLY_RESET";
   isPerformanceExcluded?: boolean;
   foodItems?: TransactionFoodItem[];
 }
 
 export function TransactionModal({
+  workspaceId,
   type,
   date,
   transaction,
@@ -51,6 +58,7 @@ export function TransactionModal({
   readOnly = false,
   initialCopyMode = false,
 }: {
+  workspaceId: string;
   type: TransactionType | null;
   date: string;
   transaction?: Transaction | null;
@@ -74,12 +82,27 @@ export function TransactionModal({
   const [loading, setLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copying, setCopying] = useState(initialCopyMode);
+  const [dateOverride, setDateOverride] = useState<string>();
+  const selectedDate = dateOverride ?? (copying ? transaction?.date : transaction?.seriesDate ?? transaction?.date) ?? date;
+  const [rollToBusinessDay, setRollToBusinessDay] = useState(transaction?.rollToBusinessDay ?? false);
+  const effectiveDate = useQuery({
+    queryKey: ["next-business-day", selectedDate],
+    queryFn: () => api.nextBusinessDay(selectedDate),
+    enabled: activeType === "FIXED" && rollToBusinessDay && /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(selectedDate),
+  });
   const [error, setError] = useState("");
+  const [paymentMethodId, setPaymentMethodId] = useState(transaction?.paymentMethodId ?? "");
   const creditCards = methods.filter((method) => method.type === "CREDIT_CARD");
   const existingPrepayment =
     activeType === "BALANCE" &&
     Number(transaction?.amount ?? 0) < 0 &&
     creditCards.some((method) => method.id === transaction?.paymentMethodId);
+  const [amount, setAmount] = useState<number | null>(() => {
+    if (transaction?.amount == null) return null;
+    const value = Math.trunc(Number(transaction.amount));
+    if (!Number.isFinite(value)) return null;
+    return existingPrepayment ? Math.abs(value) : value;
+  });
   const [creditCardPrepayment, setCreditCardPrepayment] = useState(existingPrepayment);
   const [prepaymentCardId, setPrepaymentCardId] = useState(
     existingPrepayment ? (transaction?.paymentMethodId ?? "") : "",
@@ -95,10 +118,18 @@ export function TransactionModal({
   const [foodItems, setFoodItems] = useState<TransactionFoodItem[]>(() =>
     (transaction?.foodItems ?? []).map((item) => ({ ...item })),
   );
+  const selectedCategory = category || categories[0]?.name || "";
+  const [savingsPlanId, setSavingsPlanId] = useState(transaction?.savingsPlanId ?? "");
+  const savings = useQuery({
+    queryKey: ["savings", workspaceId],
+    queryFn: () => savingsApi.list(workspaceId),
+    enabled: Boolean(workspaceId && activeType && activeType !== "BALANCE" && selectedCategory === "저축" && !readOnly),
+  });
   const [showAdditional, setShowAdditional] = useState(
     readOnly ||
       Boolean(
         transaction?.memo ||
+          transaction?.savingsPlanId ||
           transaction?.foodItems?.length ||
           transaction?.isPerformanceExcluded ||
           transaction?.balanceMode === "MONTHLY_RESET" ||
@@ -142,7 +173,11 @@ export function TransactionModal({
           amount: creditCardPrepayment
             ? -Math.abs(enteredAmount)
             : enteredAmount,
-          category: String(form.get("category")),
+          category: activeType === "BALANCE" ? "예산" : String(form.get("category")),
+          rollToBusinessDay: activeType === "FIXED" ? rollToBusinessDay : undefined,
+          savingsPlanId: activeType !== "BALANCE" && selectedCategory === "저축"
+            ? savingsPlanId || undefined
+            : undefined,
           memo: String(form.get("memo") || "").trim() || undefined,
           date: String(form.get("date")),
           paymentMethodId: creditCardPrepayment
@@ -156,7 +191,9 @@ export function TransactionModal({
               : undefined,
           isPerformanceExcluded:
             activeType !== "BALANCE"
-              ? form.get("isPerformanceExcluded") === "on"
+              ? selectedCategory === "저축"
+                ? transaction?.isPerformanceExcluded
+                : form.get("isPerformanceExcluded") === "on"
               : undefined,
           foodItems:
             activeType !== "BALANCE" && category === "식비"
@@ -230,11 +267,8 @@ export function TransactionModal({
                 name="amount"
                 required
                 className={isBudgetDeduction ? s.deductionInput : undefined}
-                defaultValue={
-                  existingPrepayment
-                    ? Math.abs(Number(transaction?.amount))
-                    : transaction?.amount
-                }
+                value={amount}
+                onValueChange={setAmount}
                 allowNegative={activeType === "BALANCE" && !creditCardPrepayment}
                 onNegativeChange={(negative) =>
                   setAmountIsNegative(creditCardPrepayment || negative)
@@ -253,18 +287,30 @@ export function TransactionModal({
                 name="date"
                 type="date"
                 key={copying ? "copy-date" : "edit-date"}
-                defaultValue={(copying ? transaction?.date : transaction?.seriesDate ?? transaction?.date) ?? date}
+                value={selectedDate}
+                onChange={(event) => setDateOverride(event.target.value)}
                 required
                 disabled={readOnly}
               />
             </FormField>
           </div>
 
+          {activeType === "FIXED" && (
+            <Checkbox checked={rollToBusinessDay} disabled={readOnly}
+              onChange={(event) => setRollToBusinessDay(event.target.checked)}>
+              주말·공휴일이면 다음 영업일로 이월
+              {rollToBusinessDay && effectiveDate.data && (
+                <small>이 날짜의 이체 예정일은 {effectiveDate.data.date}이에요.</small>
+              )}
+            </Checkbox>
+          )}
+
           {activeType !== "BALANCE" && (
             <FormField label="어떻게 결제했나요?">
               <Select
                 name="paymentMethodId"
-                defaultValue={transaction?.paymentMethodId ?? ""}
+                value={paymentMethodId}
+                onChange={(event) => setPaymentMethodId(event.target.value)}
                 disabled={readOnly}
               >
                 <option value="">선택 안 함</option>
@@ -283,7 +329,16 @@ export function TransactionModal({
                 name="category"
                 required
                 value={category || categoryOptions[0] || ""}
-                onChange={(event) => setCategory(event.target.value)}
+                onChange={(event) => {
+                  setCategory(event.target.value);
+                  if (event.target.value === "저축") {
+                    setShowAdditional(true);
+                    const transfer = methods.find(
+                      (method) => method.type === "BANK_ACCOUNT" && method.name === "이체",
+                    );
+                    if (transfer) setPaymentMethodId(transfer.id);
+                  }
+                }}
                 disabled={readOnly}
               >
                 {categoryOptions.length === 0 && (
@@ -308,7 +363,7 @@ export function TransactionModal({
             >
               <span>
                 <b>추가 정보 입력</b>
-                <small>식재료, 메모, 카드 실적 제외</small>
+                <small>{selectedCategory === "저축" ? "저축 연결, 메모" : "식재료, 메모, 카드 실적 제외"}</small>
               </span>
               <i aria-hidden="true">⌄</i>
             </button>
@@ -320,6 +375,31 @@ export function TransactionModal({
               className={s.additionalFields}
               hidden={!showAdditional}
             >
+          {selectedCategory === "저축" && !readOnly && (
+            <FormField label="어떤 저축에 납입했나요?" hint="선택한 저축의 납입액에 반영돼요.">
+              <Select value={savingsPlanId} onChange={(event) => {
+                const id = event.target.value;
+                setSavingsPlanId(id);
+                const plan = savings.data?.find((item) => item.id === id);
+                if (plan) {
+                  setAmount(plan.monthlyAmount);
+                  if (activeType === "FIXED") {
+                    setRollToBusinessDay(plan.rollToBusinessDay ?? false);
+                  }
+                }
+              }}>
+                <option value="">연결 안 함</option>
+                {transaction?.savingsPlanId && !savings.data?.some((plan) => plan.id === transaction.savingsPlanId) && (
+                  <option value={transaction.savingsPlanId}>현재 연결 유지</option>
+                )}
+                {savings.data?.map((plan) => (
+                  <option key={plan.id} value={plan.id}>{plan.name} · {plan.bank}</option>
+                ))}
+              </Select>
+              {savings.isError && <small role="alert">저축 목록을 불러오지 못했어요.</small>}
+              {savings.data?.length === 0 && <Link href="/savings">저축 관리 열기</Link>}
+            </FormField>
+          )}
           {category === "식비" && (
             <section className={s.foodItems}>
               <div className={s.foodItemsHeader}>
@@ -422,14 +502,14 @@ export function TransactionModal({
             </section>
           )}
 
-              <Checkbox
+              {selectedCategory !== "저축" && <Checkbox
                 name="isPerformanceExcluded"
                 defaultChecked={transaction?.isPerformanceExcluded ?? false}
                 disabled={readOnly}
               >
                 카드 실적에서 제외
                 <small>카드 사용액에는 남기되 실적 합계에는 포함하지 않아요.</small>
-              </Checkbox>
+              </Checkbox>}
 
               <FormField
                 label="메모 (선택)"
@@ -544,6 +624,7 @@ export function TransactionModal({
                   variant="ghost"
                   onClick={() => {
                     setCopying(true);
+                    setDateOverride(undefined);
                     setError("");
                   }}
                   disabled={loading}

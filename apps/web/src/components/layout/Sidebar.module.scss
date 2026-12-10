@@ -191,11 +191,13 @@
   .sidebar nav .mobileSettings {
     display: flex;
   }
-  .sidebar nav .membersLink {
+  .sidebar nav .membersLink,
+  .sidebar nav .savingsLink {
     display: none;
   }
   .sidebar nav a:hover,
-  .sidebar nav .active {
+  .sidebar nav .active,
+  .sidebar nav .mobileActive {
     background: #e7f2eb;
     color: $green;
   }

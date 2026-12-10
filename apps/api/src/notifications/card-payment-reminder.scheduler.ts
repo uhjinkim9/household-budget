@@ -93,7 +93,7 @@ export class CardPaymentReminderScheduler {
         paymentMonth,
         card.billingDay!,
       );
-      if ((await this.businessDays.nextBusinessDay(scheduled)) !== today)
+      if ((card.rollToBusinessDay ? await this.businessDays.nextBusinessDay(scheduled) : scheduled) !== today)
         continue;
       return this.monthBounds(paymentIndex - 1);
     }

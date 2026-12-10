@@ -1,4 +1,5 @@
 import { monthlyOccurrences } from "../transactions/monthly-occurrences";
+import { KoreanBusinessDayService } from "../holidays/korean-business-day.service";
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -21,6 +22,7 @@ export class FixedExpenseReminderScheduler {
     @InjectRepository(FixedExpenseNotification)
     private readonly logs: Repository<FixedExpenseNotification>,
     private readonly discord: DiscordWebhookService,
+    private readonly businessDays: KoreanBusinessDayService,
   ) {}
 
   @Cron("0 0 9 * * *", {
@@ -37,11 +39,23 @@ export class FixedExpenseReminderScheduler {
     });
 
     for (const item of items) {
-      const occurrenceDate = this.nextOccurrence(item.date, today);
-      if (!monthlyOccurrences(item, occurrenceDate, occurrenceDate).length) continue;
+      const scheduledDates = monthlyOccurrences(item,
+        item.rollToBusinessDay ? this.shiftDate(today, -31) : today,
+        this.shiftDate(today, 3),
+      );
+      for (const scheduled of scheduledDates) {
+        const occurrenceDate = item.rollToBusinessDay
+          ? await this.businessDays.nextBusinessDay(scheduled)
+          : scheduled;
+        await this.notifyOccurrence(item, scheduled, occurrenceDate, today);
+      }
+    }
+  }
+
+  private async notifyOccurrence(item: Transaction, scheduled: string, occurrenceDate: string, today: string) {
       const daysLeft = this.daysBetween(today, occurrenceDate);
-      if (daysLeft < 1 || daysLeft > 3) continue;
-      if (!(await this.claim(item, occurrenceDate))) continue;
+      if (daysLeft < 1 || daysLeft > 3) return;
+      if (!(await this.claim(item, scheduled))) return;
 
       const result = await this.discord.sendToWorkspace(
         item.workspaceId,
@@ -51,30 +65,18 @@ export class FixedExpenseReminderScheduler {
           `결제 예정일: ${occurrenceDate}${item.memo ? `\n> 메모: ${item.memo}` : ""}`,
       );
       if (!result.delivered) {
-        await this.logs.delete({ transactionId: item.id, occurrenceDate });
+        await this.logs.delete({ transactionId: item.id, occurrenceDate: scheduled });
         if (result.configured)
           this.logger.warn(
             `${item.title} 정기 지출 Discord 알림 전송에 실패했습니다.`,
           );
       }
-    }
   }
 
-  private nextOccurrence(masterDate: string, today: string) {
-    const [, , masterDay] = masterDate.split("-").map(Number);
-    const [todayYear, todayMonth] = today.split("-").map(Number);
-    let year = todayYear;
-    let month = todayMonth;
-    let occurrence = this.dateWithClampedDay(year, month, masterDay);
-    if (occurrence <= today || occurrence < masterDate) {
-      month += 1;
-      if (month === 13) {
-        year += 1;
-        month = 1;
-      }
-      occurrence = this.dateWithClampedDay(year, month, masterDay);
-    }
-    return occurrence < masterDate ? masterDate : occurrence;
+  private shiftDate(date: string, days: number) {
+    const value = new Date(`${date}T00:00:00Z`);
+    value.setUTCDate(value.getUTCDate() + days);
+    return value.toISOString().slice(0, 10);
   }
 
   private async claim(item: Transaction, occurrenceDate: string) {
@@ -116,8 +118,4 @@ export class FixedExpenseReminderScheduler {
     return Math.round((parse(to) - parse(from)) / 86_400_000);
   }
 
-  private dateWithClampedDay(year: number, month: number, day: number) {
-    const lastDay = new Date(year, month, 0).getDate();
-    return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
-  }
 }

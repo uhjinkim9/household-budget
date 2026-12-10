@@ -1,0 +1,66 @@
+@use "../../styles/tokens" as *;
+
+.shell { min-height: 100vh; }
+.shell > main { margin-left: 232px; padding: 32px clamp(16px, 5vw, 70px) 70px; }
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.heading span, .cardHead span, .card dt { color: $muted; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.card { @include card; padding: 20px; min-width: 0; }
+.icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 15px;
+  border-radius: 12px;
+  background: $mint;
+  color: $green;
+  font-weight: 900;
+}
+.cardHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cardHead span { font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.cardActions { display: flex; flex-shrink: 0; align-items: center; }
+.cardActions button {
+  border: 0;
+  background: none;
+  color: $red;
+  font-size: 11px;
+  min-width: 32px;
+  min-height: 24px;
+}
+.cardActions .edit { color: $green; }
+.card h2 { font-size: 18px; margin: 7px 0 13px; overflow-wrap: anywhere; }
+.card dl { display: grid; gap: 8px; margin: 0 0 14px; }
+.card dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.card dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.card progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #edf0ed;
+  overflow: hidden;
+}
+.card progress::-webkit-progress-bar { background: #edf0ed; }
+.card progress::-webkit-progress-value { background: $green; border-radius: 999px; }
+.card progress::-moz-progress-bar { background: $green; border-radius: 999px; }
+.form { display: grid; gap: 12px; }
+.error { color: $red; }
+@media (max-width: 1050px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  .shell > main { margin-left: 0; padding: 24px 16px calc(140px + env(safe-area-inset-bottom)); }
+  .grid { grid-template-columns: 1fr; }
+  .cardActions button { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 550px) {
+  .heading { flex-direction: column; gap: 16px; }
+}

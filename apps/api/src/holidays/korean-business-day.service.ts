@@ -4,7 +4,7 @@ import { HolidayService } from "./holiday.service";
 @Injectable()
 export class KoreanBusinessDayService {
   private readonly logger = new Logger(KoreanBusinessDayService.name);
-  private readonly cache = new Map<number, Set<string>>();
+  private readonly cache = new Map<number, { expiresAt: number; dates: Promise<Set<string>> }>();
 
   constructor(private readonly holidays: HolidayService) {}
 
@@ -19,23 +19,18 @@ export class KoreanBusinessDayService {
     }
   }
 
-  private async holidayDates(year: number) {
+  private holidayDates(year: number) {
     const cached = this.cache.get(year);
-    if (cached) return cached;
-    let dates: Set<string>;
-    try {
-      dates = new Set(
-        (await this.holidays.list(year)).map((holiday) => holiday.date),
-      );
-    } catch (error) {
-      dates = new Set();
-      this.logger.warn(
-        `${year}년 공휴일 조회 실패, 주말 기준으로 계산합니다: ${
-          error instanceof Error ? error.message : "unknown"
-        }`,
-      );
-    }
-    this.cache.set(year, dates);
+    if (cached && cached.expiresAt > Date.now()) return cached.dates;
+
+    const dates = this.holidays.list(year)
+      .then((items) => new Set(items.map((holiday) => holiday.date)))
+      .catch(() => {
+        this.logger.warn(`${year}년 공휴일 조회 실패, 주말 기준으로 계산합니다.`);
+        this.cache.set(year, { expiresAt: Date.now() + 60_000, dates });
+        return new Set<string>();
+      });
+    this.cache.set(year, { expiresAt: Date.now() + 60 * 60_000, dates });
     return dates;
   }
 

@@ -349,7 +349,7 @@ export class DashboardController {
           paymentMonth,
           card.billingDay,
         );
-        const actual = await this.businessDays.nextBusinessDay(scheduled);
+        const actual = card.rollToBusinessDay ? await this.businessDays.nextBusinessDay(scheduled) : scheduled;
         if (actual >= asOf) dates.push(actual);
       }
     }

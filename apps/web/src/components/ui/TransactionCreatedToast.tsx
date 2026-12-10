@@ -40,7 +40,7 @@ export function TransactionCreatedToast({
     <aside className={s.toast} role="status" aria-live="polite">
       <div>
         <b>
-          {month}월 {day}일 {transaction.category} {amount}원을 등록했어요.
+          {month}월 {day}일 {transaction.type === "BALANCE" ? "예산" : transaction.category} {amount}원을 등록했어요.
         </b>
         {error && <small>{error}</small>}
       </div>

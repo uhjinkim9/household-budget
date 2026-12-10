@@ -22,6 +22,7 @@ import {
 } from "../entities/payment-method.entity";
 import {
   IsEnum,
+  IsBoolean,
   IsInt,
   IsNumber,
   IsOptional,
@@ -37,6 +38,7 @@ class PaymentMethodDto {
   @IsEnum(PaymentMethodType) type!: PaymentMethodType;
   @IsOptional() @IsString() cardIssuer?: string;
   @IsOptional() @IsInt() @Min(1) @Max(31) billingDay?: number;
+  @IsOptional() @IsBoolean() rollToBusinessDay?: boolean;
   @IsOptional() @IsNumber() @Min(0) targetPerformance?: number;
   @IsOptional() @IsNumber() @Min(0) annualFee?: number;
 }
@@ -59,7 +61,7 @@ export class PaymentMethodController {
     @Body() d: PaymentMethodDto,
   ) {
     await this.access.assertOwner(user.id, d.workspaceId);
-    return this.saveActivity(this.r.create(this.normalize(d)), user.id);
+    return this.saveActivity(this.r.create({ ...this.normalize(d), rollToBusinessDay: d.rollToBusinessDay ?? true }), user.id);
   }
   @Patch(":id") async update(
     @AuthUser() user: { id: string },
@@ -70,6 +72,7 @@ export class PaymentMethodController {
     const item = await this.r.findOneBy({ id, workspaceId: d.workspaceId });
     if (!item) throw new NotFoundException();
     Object.assign(item, this.normalize(d));
+    if (d.rollToBusinessDay != null) item.rollToBusinessDay = d.rollToBusinessDay;
     return this.saveActivity(item, user.id);
   }
   private saveActivity(item: PaymentMethod, userId: string) {

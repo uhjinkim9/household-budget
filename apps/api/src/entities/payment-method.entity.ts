@@ -29,6 +29,9 @@ export class PaymentMethod {
   })
   billingDay!: number | null;
 
+  @Column({ name: "roll_to_business_day", type: "boolean", default: true })
+  rollToBusinessDay!: boolean;
+
   @Column({
     name: "target_performance",
     type: "decimal",

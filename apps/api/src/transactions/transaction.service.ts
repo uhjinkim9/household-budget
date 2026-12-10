@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Between, DataSource, LessThanOrEqual, Not, Repository } from "typeorm";
+import { Between, DataSource, type EntityManager, LessThanOrEqual, Not, Repository } from "typeorm";
 import { Transaction, TransactionType } from "../entities/transaction.entity";
 import { TransactionFoodItem } from "../entities/transaction-food-item.entity";
 import { NotificationPublisher } from "../notifications/notification-publisher";
@@ -80,6 +80,7 @@ export class TransactionService {
     await this.validateBalanceAdjustment(data);
     const { foodItems = [], ...transactionData } = data;
     const transaction = await this.dataSource.transaction(async (manager) => {
+      await this.validateSavingsPlan(manager, data);
       const saved = await manager.save(
         Transaction,
         manager.create(Transaction, transactionData),
@@ -111,6 +112,7 @@ export class TransactionService {
     await this.validateBalanceAdjustment(data);
     const { foodItems = [], ...transactionData } = data;
     return this.dataSource.transaction(async (manager) => {
+      await this.validateSavingsPlan(manager, data);
       const item = await manager.findOne(Transaction, {
         where: { id, workspaceId },
         lock: { mode: "pessimistic_write" },
@@ -189,6 +191,18 @@ export class TransactionService {
     if (!card || card.type !== PaymentMethodType.CREDIT_CARD) {
       throw new BadRequestException("선결제할 신용카드를 확인해주세요.");
     }
+  }
+
+  private async validateSavingsPlan(manager: EntityManager, data: TransactionWriteData) {
+    if (!data.savingsPlanId) return;
+    if (data.type === TransactionType.BALANCE || data.category !== "저축") {
+      throw new BadRequestException("저축 카테고리의 지출만 저축에 연결할 수 있어요.");
+    }
+    const plans = await manager.query(
+      "SELECT 1 FROM savings_plans WHERE workspace_id = $1 AND id = $2 FOR KEY SHARE",
+      [data.workspaceId, data.savingsPlanId],
+    );
+    if (!plans.length) throw new BadRequestException("이 가계에 등록된 저축을 선택해주세요.");
   }
 
 }

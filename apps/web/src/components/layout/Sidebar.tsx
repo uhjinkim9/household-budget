@@ -77,7 +77,12 @@ export function Sidebar() {
       </div>
       <nav>
         {active?.role !== "VIEWER" && (
-          <Link href="/home" className={pathname === "/home" ? s.active : ""} title="홈" aria-current={pathname === "/home" ? "page" : undefined}>
+          <Link
+            href="/home"
+            className={pathname === "/home" ? s.active : ""}
+            title="홈"
+            aria-current={pathname === "/home" ? "page" : undefined}
+          >
             <NavIcon name="home" />
             <span className={s.desktopLabel}>대시보드</span>
             <span className={s.mobileLabel}>홈</span>
@@ -96,7 +101,13 @@ export function Sidebar() {
         {active?.role !== "VIEWER" && (
           <Link
             href="/reports"
-            className={pathname === "/reports" ? s.active : ""}
+            className={
+              pathname === "/reports"
+                ? s.active
+                : pathname.startsWith("/savings")
+                  ? s.mobileActive
+                  : ""
+            }
             title="지출 리포트"
             aria-current={pathname === "/reports" ? "page" : undefined}
           >
@@ -105,13 +116,25 @@ export function Sidebar() {
             <span className={s.mobileLabel}>리포트</span>
           </Link>
         )}
+        {active?.role !== "VIEWER" && (
+          <Link
+            href="/savings"
+            className={`${s.savingsLink} ${pathname.startsWith("/savings") ? s.active : ""}`}
+            aria-current={pathname.startsWith("/savings") ? "page" : undefined}
+          >
+            <NavIcon name="savings" />
+            <span>저축 관리</span>
+          </Link>
+        )}
         {active?.role === "OWNER" && (
           <>
             <Link
               href="/payment-methods"
               className={pathname === "/payment-methods" ? s.active : ""}
               title="카드·현금 관리"
-              aria-current={pathname === "/payment-methods" ? "page" : undefined}
+              aria-current={
+                pathname === "/payment-methods" ? "page" : undefined
+              }
             >
               <NavIcon name="card" />
               <span className={s.desktopLabel}>카드·현금 관리</span>
@@ -168,15 +191,52 @@ export function Sidebar() {
 function NavIcon({
   name,
 }: {
-  name: "home" | "receipt" | "chart" | "card" | "users" | "settings";
+  name:
+    "home" | "receipt" | "chart" | "card" | "users" | "settings" | "savings";
 }) {
   const paths = {
-    home: <><path d="M3 11 12 3l9 8" /><path d="M5 10v10h14V10" /><path d="M9 20v-6h6v6" /></>,
-    receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
-    chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
-    card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /></>,
-    users: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2" /><path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" /></>,
+    home: (
+      <>
+        <path d="M3 11 12 3l9 8" />
+        <path d="M5 10v10h14V10" />
+        <path d="M9 20v-6h6v6" />
+      </>
+    ),
+    receipt: (
+      <>
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" />
+        <path d="M9 8h6M9 12h6M9 16h4" />
+      </>
+    ),
+    chart: (
+      <>
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      </>
+    ),
+    card: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18M7 15h3" />
+      </>
+    ),
+    savings: (
+      <>
+        <path d="m3 9 9-5 9 5M4 20h16M7 11v6m5-6v6m5-6v6" />
+      </>
+    ),
+    users: (
+      <>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3 20v-2a6 6 0 0 1 12 0v2" />
+        <path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" />
+      </>
+    ),
   };
   return (
     <svg

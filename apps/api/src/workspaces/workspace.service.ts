@@ -64,7 +64,10 @@ export class WorkspaceService {
     userId: string,
     name: string,
     categories = this.creationDefaults(),
-    paymentMethods: { name: string; type: PaymentMethodType }[] = [],
+    paymentMethods: { name: string; type: PaymentMethodType }[] = [
+      { name: "현금", type: PaymentMethodType.CASH },
+      { name: "이체", type: PaymentMethodType.BANK_ACCOUNT },
+    ],
   ) {
     name = name.trim();
     const names = categories.map((category) => category.name.trim());
@@ -150,6 +153,10 @@ export class WorkspaceService {
   async remove(userId: string, id: string) {
     await this.assertOwner(userId, id);
     await this.db.transaction(async (em) => {
+      await em.query(
+        "UPDATE transactions SET savings_plan_id = NULL WHERE workspace_id = $1 AND savings_plan_id IS NOT NULL",
+        [id],
+      );
       await em.delete(FixedExpenseNotification, { workspaceId: id });
       await em.delete(CardPaymentNotification, { workspaceId: id });
       await em.delete(DailyNote, { workspaceId: id });

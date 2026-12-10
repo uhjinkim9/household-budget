@@ -415,6 +415,7 @@ export default function TransactionsPage() {
       </main>
 
       <TransactionModal
+        workspaceId={workspaceId}
         key={selected?.id ?? "closed"}
         type={null}
         date={selected?.date ?? today}

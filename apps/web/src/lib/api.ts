@@ -155,6 +155,8 @@ export const api = {
   paymentMethods: (workspaceId: string) =>
     request<PaymentMethod[]>(`/payment-methods?workspaceId=${workspaceId}`),
   holidays: (year: number) => request<Holiday[]>(`/holidays?year=${year}`),
+  nextBusinessDay: (date: string) =>
+    request<{ date: string }>(`/holidays/next-business-day?date=${encodeURIComponent(date)}`),
   dailyNotes: (workspaceId: string, from: string, to: string) =>
     request<DailyNote[]>(
       `/daily-notes?workspaceId=${workspaceId}&from=${from}&to=${to}`,

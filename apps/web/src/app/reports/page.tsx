@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { PieChart } from "react-minimal-pie-chart";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -119,6 +120,9 @@ export default function ReportsPage() {
             </button>
           </div>
         </header>
+        <nav className={s.savingsLinks} aria-label="저축 메뉴">
+          <Link href="/savings">저축 관리</Link>
+        </nav>
 
         <section className={s.summary}>
           <article>
