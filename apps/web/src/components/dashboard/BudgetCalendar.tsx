@@ -14,6 +14,7 @@ import { businessDayOccurrence, occurrenceInMonth } from "@/lib/recurring-transa
 import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
+import { registerOverlay } from "../ui/overlayNavigation";
 import s from "./BudgetCalendar.module.scss";
 
 const colors: Record<TransactionType, string> = {
@@ -78,7 +79,17 @@ export function BudgetCalendar({
     const panel = panelRef.current;
     if (!panel) return;
 
+    let unregister: (() => void) | undefined;
     function updateMobileLabels() {
+      const close = panel?.querySelector<HTMLButtonElement>(".kc-mobile-panel__close");
+      if (close && !unregister) {
+        unregister = registerOverlay(() =>
+          panel?.querySelector<HTMLButtonElement>(".kc-mobile-panel__close")?.click(),
+        );
+      } else if (!close && unregister) {
+        unregister();
+        unregister = undefined;
+      }
       const create = panel?.querySelector(".kc-mobile-panel__new");
       if (create?.textContent?.includes("새 일정 등록")) {
         create.textContent = "＋ 새 지출 기록";
@@ -92,7 +103,10 @@ export function BudgetCalendar({
     const observer = new MutationObserver(updateMobileLabels);
     observer.observe(panel, { childList: true, subtree: true });
     updateMobileLabels();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      unregister?.();
+    };
   }, []);
   const [duplicatePicker, setDuplicatePicker] = useState<{
     date: string;

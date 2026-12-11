@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { registerOverlay } from "./overlayNavigation";
 import s from "./Modal.module.scss";
 export function Modal({
   open,
@@ -16,11 +17,13 @@ export function Modal({
   size?: "default" | "wide";
   compact?: boolean;
 }) {
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", f);
-    return () => document.removeEventListener("keydown", f);
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
   }, [onClose]);
+  useLayoutEffect(() => {
+    if (open) return registerOverlay(() => close.current());
+  }, [open]);
   if (!open) return null;
   return (
     <div
