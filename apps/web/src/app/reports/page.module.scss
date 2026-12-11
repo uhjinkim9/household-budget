@@ -458,7 +458,7 @@
 @media (max-width: 850px) {
   .shell main {
     margin-left: 0;
-    padding: 22px 16px;
+    padding: 22px 16px calc(140px + env(safe-area-inset-bottom));
   }
   .summary strong {
     font-size: 18px;
