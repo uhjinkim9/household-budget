@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { PieChart } from "react-minimal-pie-chart";
+import { TransactionEditor } from "@/components/dashboard/TransactionEditor";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
@@ -38,6 +39,18 @@ export default function ReportsPage() {
     queryKey: ["active-workspace"],
     queryFn: api.getOrCreateWorkspace,
   });
+  const workspaceId = workspace?.id ?? "";
+  const [target, setTarget] = useState<{ id: string; date: string; workspaceId: string } | null>(null);
+  const day = target?.date ?? "";
+  const editing = !!target && target.workspaceId === workspaceId && workspace?.role !== "VIEWER";
+  const details = useQuery({
+    queryKey: ["transactions", workspaceId, day, day],
+    queryFn: () => api.transactions(workspaceId, day, day, true),
+    enabled: editing,
+  });
+  const selected = editing
+    ? details.data?.find((row) => row.id === target.id && row.date === day) ?? null
+    : null;
   const range = useMemo(
     () => monthBounds(parseLocalDate(`${month}-01`)),
     [month],
@@ -261,17 +274,17 @@ export default function ReportsPage() {
               ) : (
                 <div className={s.transactionList}>
                   {selectedTransactions.map((item) => (
-                    <article key={`${item.id}-${item.date}`}>
+                    <button type="button" key={`${item.id}-${item.date}`} onClick={() => setTarget({ id: item.id, date: item.date, workspaceId })}>
                       <time>{formatDate(item.date)}</time>
-                      <div>
+                      <span>
                         <b>{item.title}</b>
                         <small>
                           {item.type === "FIXED" ? "정기 지출" : "일반 지출"}
                           {item.memo ? ` · ${item.memo}` : ""}
                         </small>
-                      </div>
+                      </span>
                       <strong>{formatMoney(item.amount)}</strong>
-                    </article>
+                    </button>
                   ))}
                 </div>
               )}
@@ -313,7 +326,19 @@ export default function ReportsPage() {
             )}
           </section>
         )}
+        {editing && !selected && (
+          <p role="status">{details.isFetching ? "거래 정보를 불러오고 있어요." : "거래 정보를 불러오지 못했어요. 다시 시도해 주세요."}
+            <button type="button" onClick={() => setTarget(null)}>닫기</button>
+          </p>
+        )}
       </main>
+      <TransactionEditor
+        key={workspaceId}
+        workspaceId={workspaceId}
+        selected={selected}
+        onClose={() => setTarget(null)}
+        readOnly={workspace?.role === "VIEWER"}
+      />
     </div>
   );
 }

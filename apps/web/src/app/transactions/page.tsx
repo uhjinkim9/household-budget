@@ -3,14 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { TransactionModal } from "@/components/dashboard/TransactionModal";
+import { useQuery } from "@tanstack/react-query";
+import { TransactionEditor } from "@/components/dashboard/TransactionEditor";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { TransactionCreatedToast } from "@/components/ui/TransactionCreatedToast";
 import { api } from "@/lib/api";
-import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
 import {
   dayBounds,
   formatDate,
@@ -20,7 +18,7 @@ import {
   weekBounds,
   yearBounds,
 } from "@/lib/date-parser";
-import type { RecurrenceDeleteScope, Transaction, TransactionType } from "@/lib/types";
+import type { Transaction, TransactionType } from "@/lib/types";
 import s from "./page.module.scss";
 
 type Filter = "SPENDING" | "BALANCE" | "FIXED" | "VARIABLE";
@@ -49,7 +47,6 @@ const rangeOptions = [
 
 export default function TransactionsPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const today = toLocalDateString();
   const initialMonth = monthBounds();
   const [filter, setFilter] = useState<Filter>("SPENDING");
@@ -59,7 +56,6 @@ export default function TransactionsPage() {
   const [customTo, setCustomTo] = useState(initialMonth.to);
   const [paymentMethodId, setPaymentMethodId] = useState("");
   const [selected, setSelected] = useState<Transaction | null>(null);
-  const [createdTransaction, setCreatedTransaction] = useState<Transaction | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -106,11 +102,7 @@ export default function TransactionsPage() {
     queryFn: () => api.paymentMethods(workspaceId),
     enabled: Boolean(workspaceId),
   });
-  const { data: categories = [] } = useQuery({
-    queryKey: ["workspace-categories", workspaceId],
-    queryFn: () => workspaceSettingsApi.categories(workspaceId),
-    enabled: Boolean(workspaceId),
-  });
+
 
   const visible = useMemo(
     () =>
@@ -146,60 +138,6 @@ export default function TransactionsPage() {
     if (next) params.set("paymentMethodId", next);
     else params.delete("paymentMethodId");
     router.replace(`/transactions?${params.toString()}`);
-  }
-
-  async function save(
-    value: Omit<Transaction, "id" | "workspaceId">,
-    options?: { copy: boolean },
-  ) {
-    if (!selected || !workspaceId) return;
-    const body = {
-      ...value,
-      workspaceId,
-      recurrenceRule:
-        value.type === "FIXED" ||
-        (value.type === "BALANCE" && value.balanceMode === "MONTHLY_RESET")
-          ? "MONTHLY"
-          : undefined,
-    };
-    if (options?.copy) {
-      const created = await api.createTransaction(body);
-      setCreatedTransaction(created);
-    }
-    else await api.updateTransaction(selected.id, body);
-    await queryClient.invalidateQueries({
-      queryKey: ["transactions", workspaceId],
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["dashboard-balance", workspaceId],
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["next-card-payment-balance", workspaceId],
-    });
-  }
-
-  async function remove(scope?: RecurrenceDeleteScope) {
-    if (!selected || !workspaceId) return;
-    await api.deleteTransaction(selected.id, workspaceId, scope, scope ? selected.date : undefined);
-    await queryClient.invalidateQueries({
-      queryKey: ["transactions", workspaceId],
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["dashboard-balance", workspaceId],
-    });
-  }
-  async function undoCreatedTransaction() {
-    if (!workspaceId || !createdTransaction) return;
-    await api.deleteTransaction(createdTransaction.id, workspaceId, "ALL");
-    await queryClient.invalidateQueries({
-      queryKey: ["transactions", workspaceId],
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["dashboard-balance", workspaceId],
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["next-card-payment-balance", workspaceId],
-    });
   }
 
   function transactionTable(entries: Transaction[]) {
@@ -414,27 +352,13 @@ export default function TransactionsPage() {
         )}
       </main>
 
-      <TransactionModal
+      <TransactionEditor
+        key={workspaceId}
         workspaceId={workspaceId}
-        key={selected?.id ?? "closed"}
-        type={null}
-        date={selected?.date ?? today}
-        transaction={selected}
-        methods={methods}
-        categories={categories}
+        selected={selected}
         onClose={() => setSelected(null)}
-        onSubmit={save}
-        onDelete={selected ? remove : undefined}
         readOnly={workspace?.role === "VIEWER"}
       />
-      {createdTransaction && (
-        <TransactionCreatedToast
-          key={createdTransaction.id}
-          transaction={createdTransaction}
-          onUndo={undoCreatedTransaction}
-          onDismiss={() => setCreatedTransaction(null)}
-        />
-      )}
     </div>
   );
 }
