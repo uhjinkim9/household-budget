@@ -55,12 +55,20 @@
 @media (max-width: 850px) {
   .toast {
     bottom: calc(82px + env(safe-area-inset-bottom));
-    width: calc(100vw - 20px);
-    min-height: 76px;
-    padding: 12px 8px 12px 14px;
-    gap: 8px;
+    width: min(440px, calc(100vw - 24px));
+    min-height: 52px;
+    padding: 4px 4px 4px 10px;
+    gap: 4px;
   }
-  .toast b { font-size: 16px; }
-  .toast small { font-size: 14px; }
-  .toast button { min-height: 48px; font-size: 16px; }
+  .toast b { font-size: 13px; }
+  .toast small { font-size: 12px; }
+  .toast button {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .toast .close {
+    padding-inline: 0;
+    font-size: 18px;
+  }
 }
