@@ -48,6 +48,7 @@ interface Discovery {
 
 interface OidcClaims {
   sub: string;
+  nbf?: number;
   iss: string;
   aud: string | string[];
   exp: number;
@@ -610,6 +611,8 @@ export class OidcService {
       !valid ||
       claims.iss !== this.issuer ||
       !hasAudience(claims.aud, audience) ||
+      !Number.isFinite(claims.exp) ||
+      (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf * 1000 > Date.now())) ||
       claims.exp * 1000 <= Date.now() ||
       !claims.sub
     )

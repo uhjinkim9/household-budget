@@ -19,6 +19,7 @@ import { DailyNote } from "../entities/daily-note.entity";
 import { DiscordWebhook } from "../entities/discord-webhook.entity";
 import { CardPaymentNotification } from "../entities/card-payment-notification.entity";
 import { FixedExpenseNotification } from "../entities/fixed-expense-notification.entity";
+import { requireActiveUser } from "../auth/require-active-user";
 const DEFAULT_CATEGORIES = [
   ["식비", "#e49758"],
   ["교통", "#607cb2"],
@@ -147,12 +148,14 @@ export class WorkspaceService {
     await this.assertOwner(userId, id);
     const workspace = await this.w.findOneBy({ id });
     if (!workspace) throw new NotFoundException();
-    workspace.name = name.trim();
-    return this.w.save(workspace);
+    await this.w.update(id, { name: name.trim() });
+    return this.w.findOneByOrFail({ id });
   }
   async remove(userId: string, id: string) {
-    await this.assertOwner(userId, id);
     await this.db.transaction(async (em) => {
+      const workspace = await em.findOne(Workspace, { where: { id }, lock: { mode: "pessimistic_write" } });
+      if (!workspace || !await em.existsBy(WorkspaceMember, { userId, workspaceId: id, role: WorkspaceRole.OWNER }))
+        throw new NotFoundException();
       await em.query(
         "UPDATE transactions SET savings_plan_id = NULL WHERE workspace_id = $1 AND savings_plan_id IS NOT NULL",
         [id],
@@ -168,13 +171,40 @@ export class WorkspaceService {
     });
     return { id };
   }
+
+  async transferOwnership(userId: string, workspaceId: string, memberId: string) {
+    await this.assertOwner(userId, workspaceId);
+    return this.db.transaction(async (em) => {
+      const target = await em.findOneBy(WorkspaceMember, { id: memberId, workspaceId });
+      if (!target || target.userId === userId) throw new BadRequestException("이전할 구성원을 선택해 주세요.");
+      for (const id of [userId, target.userId].sort()) await requireActiveUser(em, id, true);
+      const workspace = await em.findOne(Workspace, {
+        where: { id: workspaceId }, lock: { mode: "pessimistic_write" },
+      });
+      const [owner, recipient] = await Promise.all([
+        em.findOne(WorkspaceMember, {
+          where: { userId, workspaceId, role: WorkspaceRole.OWNER }, lock: { mode: "pessimistic_write" },
+        }),
+        em.findOne(WorkspaceMember, {
+          where: { id: memberId, workspaceId, userId: target.userId }, lock: { mode: "pessimistic_write" },
+        }),
+      ]);
+      if (!workspace || workspace.createdBy !== userId || !owner || recipient?.role !== WorkspaceRole.MEMBER)
+        throw new BadRequestException("현재 소유자는 구성원에게만 소유권을 이전할 수 있어요.");
+      await em.update(Workspace, workspaceId, { createdBy: recipient.userId });
+      await em.update(WorkspaceMember, owner.id, { role: WorkspaceRole.MEMBER });
+      await em.update(WorkspaceMember, recipient.id, { role: WorkspaceRole.OWNER });
+      return { id: workspaceId };
+    });
+  }
   async removeMember(userId: string, workspaceId: string, memberId: string) {
     await this.assertOwner(userId, workspaceId);
     const target = await this.m.findOneBy({ id: memberId, workspaceId });
     if (!target) throw new NotFoundException();
     if (target.role === WorkspaceRole.OWNER)
       throw new BadRequestException("가계 소유자는 삭제할 수 없습니다.");
-    await this.m.remove(target);
+    const result = await this.m.delete({ id: target.id, role: target.role });
+    if (!result.affected) throw new BadRequestException("구성원 권한이 변경되었어요.");
     return { id: memberId };
   }
   async updateMemberRole(
@@ -192,8 +222,9 @@ export class WorkspaceService {
       throw new BadRequestException(
         "구성원 또는 조회자 권한만 지정할 수 있습니다.",
       );
-    target.role = role;
-    return this.m.save(target);
+    const result = await this.m.update({ id: target.id, role: target.role }, { role });
+    if (!result.affected) throw new BadRequestException("구성원 권한이 변경되었어요.");
+    return { ...target, role };
   }
   async addCategory(
     userId: string,
@@ -265,23 +296,26 @@ export class WorkspaceService {
     return { id: inviteId };
   }
   async join(userId: string, code: string) {
-    const invite = await this.i.findOneBy({
-      inviteCode: code.trim().toUpperCase(),
-      isActive: true,
+    return this.db.transaction(async (em) => {
+      const invite = await em.findOneBy(WorkspaceInvite, {
+        inviteCode: code.trim().toUpperCase(), isActive: true,
+      });
+      if (!invite) throw new BadRequestException("유효하지 않은 초대 코드입니다.");
+      const workspace = await em.findOne(Workspace, {
+        where: { id: invite.workspaceId }, lock: { mode: "pessimistic_write" },
+      });
+      if (!workspace) throw new BadRequestException("유효하지 않은 초대 코드입니다.");
+      const currentInvite = await em.findOne(WorkspaceInvite, {
+        where: { id: invite.id, isActive: true }, lock: { mode: "pessimistic_write" },
+      });
+      if (!currentInvite || (currentInvite.expiresAt && currentInvite.expiresAt < new Date()) ||
+        (currentInvite.maxUses !== null && currentInvite.usedCount >= currentInvite.maxUses))
+        throw new BadRequestException("유효하지 않은 초대 코드입니다.");
+      await em.createQueryBuilder().insert().into(WorkspaceMember)
+        .values({ workspaceId: workspace.id, userId, role: WorkspaceRole.MEMBER }).orIgnore().execute();
+      await em.increment(WorkspaceInvite, { id: invite.id }, "usedCount", 1);
+      return workspace;
     });
-    if (
-      !invite ||
-      (invite.expiresAt && invite.expiresAt < new Date()) ||
-      (invite.maxUses !== null && invite.usedCount >= invite.maxUses)
-    )
-      throw new BadRequestException("유효하지 않은 초대 코드입니다.");
-    await this.m.upsert(
-      { workspaceId: invite.workspaceId, userId, role: WorkspaceRole.MEMBER },
-      ["workspaceId", "userId"],
-    );
-    invite.usedCount++;
-    await this.i.save(invite);
-    return this.w.findOneByOrFail({ id: invite.workspaceId });
   }
   private async assertMember(userId: string, workspaceId: string) {
     if (!(await this.m.findOneBy({ userId, workspaceId })))

@@ -158,6 +158,17 @@ export function WorkspaceSettingsModal({
       setError(e instanceof Error ? e.message : "권한을 변경하지 못했습니다.");
     }
   }
+  async function transferOwnership(id: string, name: string) {
+    if (!confirm(`${name}님에게 가계 소유권을 이전할까요? 이전한 뒤에는 구성원으로 가계를 계속 이용합니다.`)) return;
+    setError("");
+    try {
+      await workspaceSettingsApi.transferOwnership(workspace!.id, id);
+      onClose();
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "가계 소유권을 이전하지 못했어요.");
+    }
+  }
   async function addCategory(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget,
@@ -390,12 +401,16 @@ export function WorkspaceSettingsModal({
                   </Select>
                 )}
                 {member.role !== "OWNER" && (
-                  <Button
-                    variant="danger"
-                    onClick={() => removeMember(member.id, member.name)}
-                  >
-                    삭제
-                  </Button>
+                  <div className={s.memberActions}>
+                    {member.role === "MEMBER" && (
+                      <Button type="button" variant="ghost" onClick={() => transferOwnership(member.id, member.name)}>
+                        소유권 이전
+                      </Button>
+                    )}
+                    <Button type="button" variant="danger" onClick={() => removeMember(member.id, member.name)}>
+                      삭제
+                    </Button>
+                  </div>
                 )}
               </article>
             ))}

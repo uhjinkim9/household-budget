@@ -136,9 +136,15 @@
   font-style: normal;
   font-weight: 800;
 }
-.memberList article > div {
+.memberList article > div:not(.memberActions) {
   flex: 1;
   display: grid;
+}
+.memberActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 .memberList small {
   color: $muted;
@@ -271,7 +277,7 @@
     align-items: center;
     padding: 15px 2px;
   }
-  .memberList article > div {
+  .memberList article > div:not(.memberActions) {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
@@ -293,10 +299,8 @@
     max-width: 100%;
     width: 100%;
   }
-  .memberList article > button {
-    grid-column: 3;
-    grid-row: 2;
-    min-width: 70px;
+  .memberList article > .memberActions {
+    grid-column: 1 / -1;
   }
   .categoryIntro b {
     font-size: 13px;

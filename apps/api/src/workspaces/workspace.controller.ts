@@ -113,6 +113,15 @@ export class WorkspaceController {
   ) {
     return this.s.updateMemberRole(u.id, id, memberId, d.role);
   }
+
+  @Post(":id/members/:memberId/transfer-ownership")
+  transferOwnership(
+    @AuthUser() user: { id: string },
+    @Param("id") id: string,
+    @Param("memberId") memberId: string,
+  ) {
+    return this.s.transferOwnership(user.id, id, memberId);
+  }
   @Post(":id/categories") addCategory(
     @AuthUser() u: { id: string },
     @Param("id") id: string,

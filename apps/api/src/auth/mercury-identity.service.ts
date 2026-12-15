@@ -73,6 +73,7 @@ export class MercuryIdentityService {
         `${this.issuer}/protocol/openid-connect/token`,
         {
           method: "POST",
+          redirect: "error",
           signal: AbortSignal.timeout(10_000),
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({
@@ -116,6 +117,7 @@ export class MercuryIdentityService {
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
         method: "POST",
+        redirect: "error",
         signal: AbortSignal.timeout(10_000),
         headers: {
           Authorization: `Bearer ${accessToken}`,
