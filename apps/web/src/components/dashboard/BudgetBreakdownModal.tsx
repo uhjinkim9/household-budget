@@ -1,5 +1,5 @@
 import type { DashboardBalance } from "@/lib/api";
-import { formatDate } from "@/lib/date-parser";
+import { formatBudgetPeriod, formatDate } from "@/lib/date-parser";
 import { Modal } from "../ui/Modal";
 import s from "./BudgetBreakdownModal.module.scss";
 
@@ -33,6 +33,9 @@ export function BudgetBreakdownModal({
   return (
     <Modal open={open} title="현재 예산 계산 상세" onClose={onClose}>
       <div className={s.content}>
+        {balance.budgetPeriod && (
+          <p className={s.description}>예산 주기 · {formatBudgetPeriod(balance.budgetPeriod)}</p>
+        )}
         <p className={s.description}>
           {formatDate(asOf)}까지 입력된 예산과 결제 내역을 기준으로 계산했어요.
         </p>

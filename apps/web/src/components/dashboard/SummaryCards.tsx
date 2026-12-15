@@ -5,12 +5,14 @@ const money = (value: number) => `${value.toLocaleString("ko-KR")}원`;
 
 export function SummaryCards({
   balance,
+  budgetPeriod,
   spent,
   fixed,
   variable,
   onBalanceClick,
 }: {
   balance: number;
+  budgetPeriod?: string;
   spent: number;
   fixed: number;
   variable: number;
@@ -20,7 +22,7 @@ export function SummaryCards({
     {
       label: "현재 예산",
       value: money(balance),
-      hint: "오늘까지의 체크카드 소비 반영",
+      hint: budgetPeriod ? `예산 주기 · ${budgetPeriod}` : "오늘까지의 지출과 출금 반영",
       tone: "balance",
       type: "BALANCE",
     },

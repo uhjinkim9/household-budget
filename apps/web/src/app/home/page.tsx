@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
 import type { DailyNote, RecurrenceDeleteScope, Transaction, TransactionType } from "@/lib/types";
 import {
+  formatBudgetPeriod,
   monthBounds,
   toLocalDateString,
   yearBounds,
@@ -253,6 +254,7 @@ export default function Dashboard() {
         </header>
         <SummaryCards
           balance={summary.balance}
+          budgetPeriod={balanceData?.budgetPeriod ? formatBudgetPeriod(balanceData.budgetPeriod) : undefined}
           spent={summary.fixed + summary.variable}
           fixed={summary.fixed}
           variable={summary.variable}

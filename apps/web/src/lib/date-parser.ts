@@ -58,3 +58,10 @@ export function formatDate(date: string) {
   const [, month, day] = date.slice(0, 10).split('-');
   return `${Number(month)}월 ${Number(day)}일`;
 }
+
+export function formatBudgetPeriod(period: { from: string; nextResetAt: string | null }) {
+  if (!period.nextResetAt) return `${formatDate(period.from)}부터`;
+  const end = parseLocalDate(period.nextResetAt);
+  end.setDate(end.getDate() - 1);
+  return `${formatDate(period.from)} ~ ${formatDate(toLocalDateString(end))}`;
+}

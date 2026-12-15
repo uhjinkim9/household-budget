@@ -23,6 +23,7 @@ export interface DashboardBalance {
   balance: number;
   mode: "CUMULATIVE" | "MONTHLY_RESET";
   resetAt: string | null;
+  budgetPeriod?: { from: string; nextResetAt: string | null } | null;
   breakdown: {
     budgetInput: number;
     resetBase: number;

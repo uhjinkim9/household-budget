@@ -36,12 +36,12 @@ export class DashboardController {
     @Query("asOf") asOf: string,
   ) {
     await this.access.assertEditor(user.id, workspaceId);
+    const eligible = { workspaceId, approvalStatus: Not(ApprovalStatus.CANCELLED) };
     const rows = await this.transactions.find({
-      where: {
-        workspaceId,
-        date: LessThanOrEqual(asOf),
-        approvalStatus: Not(ApprovalStatus.CANCELLED),
-      },
+      where: [
+        { ...eligible, date: LessThanOrEqual(asOf) },
+        { ...eligible, type: TransactionType.BALANCE, balanceMode: BalanceMode.MONTHLY_RESET },
+      ],
       order: { createdAt: "ASC" },
     });
     const methods = await this.paymentMethods.findBy({ workspaceId });
@@ -49,14 +49,23 @@ export class DashboardController {
     const creditCards = methods.filter(
       (method) => method.type === PaymentMethodType.CREDIT_CARD,
     );
-    const reset = rows
-      .filter(
-        (row) =>
-          row.type === TransactionType.BALANCE &&
-          row.balanceMode === BalanceMode.MONTHLY_RESET,
-      )
-      .at(-1);
-    const resetAt = reset ? this.latestOccurrence(reset.date, asOf) : null;
+    let reset: Transaction | undefined;
+    let resetAt: string | null = null;
+    let nextResetAt: string | null = null;
+    for (const row of rows) {
+      if (row.type !== TransactionType.BALANCE || row.balanceMode !== BalanceMode.MONTHLY_RESET) continue;
+      const occurrence = monthlyOccurrences(row, row.date, asOf).at(-1);
+      if (occurrence && (!resetAt || occurrence >= resetAt)) {
+        reset = row;
+        resetAt = occurrence;
+      }
+      const [year, month] = (row.date > asOf ? row.date : asOf).split("-").map(Number);
+      // Each skipped occurrence can delay the next reset by at most one month.
+      const horizon = new Date(Date.UTC(year, month + (row.recurrenceExceptions?.length ?? 0) + 1, 0))
+        .toISOString().slice(0, 10);
+      const next = monthlyOccurrences(row, asOf, horizon).find((date) => date > asOf);
+      if (next && (!nextResetAt || next < nextResetAt)) nextResetAt = next;
+    }
     const from = resetAt ?? "0001-01-01";
     const base = reset ? Number(reset.amount) : 0;
     const accumulated = rows
@@ -69,18 +78,25 @@ export class DashboardController {
       .reduce((sum, row) => sum + Number(row.amount), 0);
     const immediateSpending = new Map<string | null, number>();
     for (const row of rows) {
-      if (row.type === TransactionType.BALANCE) continue;
+      if (row.type === TransactionType.BALANCE || row.date > asOf) continue;
       const method = row.paymentMethodId
         ? methodById.get(row.paymentMethodId)
         : undefined;
       if (method?.type === PaymentMethodType.CREDIT_CARD) continue;
-      const amount =
-        row.recurrenceRule === "MONTHLY"
-          ? Number(row.amount) *
-            monthlyOccurrences(row, from, asOf).length
-          : row.date >= from
-            ? Number(row.amount)
-            : 0;
+      let count = row.date >= from ? 1 : 0;
+      if (row.recurrenceRule === "MONTHLY") {
+        const rollover = resetAt && row.type === TransactionType.FIXED && row.rollToBusinessDay;
+        const [year, month] = from.split("-").map(Number);
+        const scheduledFrom = rollover
+          ? new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
+          : from;
+        const scheduled = monthlyOccurrences(row, scheduledFrom, asOf);
+        const dates = rollover
+          ? await Promise.all(scheduled.map((date) => this.businessDays.nextBusinessDay(date)))
+          : scheduled;
+        count = dates.filter((date) => date >= from && date <= asOf).length;
+      }
+      const amount = Number(row.amount) * count;
       if (!amount) continue;
       const key = method?.id ?? null;
       immediateSpending.set(key, (immediateSpending.get(key) ?? 0) + amount);
@@ -113,6 +129,7 @@ export class DashboardController {
       .filter(
         (row) =>
           row.type === TransactionType.BALANCE &&
+          row.balanceMode !== BalanceMode.MONTHLY_RESET &&
           Boolean(row.paymentMethodId) &&
           creditCardIds.has(row.paymentMethodId!) &&
           Number(row.amount) < 0 &&
@@ -126,6 +143,7 @@ export class DashboardController {
       balance: base + accumulated - immediateSpent,
       mode: reset ? BalanceMode.MONTHLY_RESET : BalanceMode.CUMULATIVE,
       resetAt,
+      budgetPeriod: resetAt ? { from: resetAt, nextResetAt } : null,
       breakdown: {
         budgetInput:
           base + accumulated + creditCardPrepaid,
@@ -305,26 +323,6 @@ export class DashboardController {
         (a, b) => b.quantity - a.quantity || b.amount - a.amount,
       ),
     };
-  }
-
-  private latestOccurrence(masterDate: string, asOf: string) {
-    const [masterYear, masterMonth, masterDay] = masterDate
-      .split("-")
-      .map(Number);
-    const [asOfYear, asOfMonth] = asOf.split("-").map(Number);
-    let year = asOfYear;
-    let month = asOfMonth;
-    let candidate = this.dateWithClampedDay(year, month, masterDay);
-    if (candidate > asOf) {
-      month -= 1;
-      if (month === 0) {
-        year -= 1;
-        month = 12;
-      }
-      candidate = this.dateWithClampedDay(year, month, masterDay);
-    }
-    const startsAt = `${masterYear}-${String(masterMonth).padStart(2, "0")}-${String(masterDay).padStart(2, "0")}`;
-    return candidate >= startsAt ? candidate : startsAt;
   }
 
   private dateWithClampedDay(year: number, month: number, day: number) {
