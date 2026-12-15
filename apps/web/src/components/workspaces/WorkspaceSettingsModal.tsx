@@ -379,29 +379,27 @@ export function WorkspaceSettingsModal({
                 ) : (
                   <i>{member.name.slice(0, 1)}</i>
                 )}
-                <div>
+                <div className={s.memberDetails}>
                   <b>{member.name}</b>
                   <small>{member.email}</small>
                 </div>
                 {member.role === "OWNER" ? (
                   <span>소유자</span>
                 ) : (
-                  <Select
-                    value={member.role}
-                    onChange={(event) =>
-                      updateMemberRole(
-                        member.id,
-                        event.target.value as "MEMBER" | "VIEWER",
-                      )
-                    }
-                    aria-label={`${member.name} 권한`}
-                  >
-                    <option value="MEMBER">구성원</option>
-                    <option value="VIEWER">조회자</option>
-                  </Select>
-                )}
-                {member.role !== "OWNER" && (
                   <div className={s.memberActions}>
+                    <Select
+                      value={member.role}
+                      onChange={(event) =>
+                        updateMemberRole(
+                          member.id,
+                          event.target.value as "MEMBER" | "VIEWER",
+                        )
+                      }
+                      aria-label={`${member.name} 권한`}
+                    >
+                      <option value="MEMBER">구성원</option>
+                      <option value="VIEWER">조회자</option>
+                    </Select>
                     {member.role === "MEMBER" && (
                       <Button type="button" variant="ghost" onClick={() => transferOwnership(member.id, member.name)}>
                         소유권 이전

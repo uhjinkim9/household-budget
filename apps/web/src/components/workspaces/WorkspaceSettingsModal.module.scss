@@ -115,7 +115,8 @@
   display: grid;
 }
 .memberList article {
-  display: flex;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 12px 2px;
@@ -136,15 +137,24 @@
   font-style: normal;
   font-weight: 800;
 }
-.memberList article > div:not(.memberActions) {
-  flex: 1;
+.memberDetails {
+  min-width: 0;
   display: grid;
 }
+.memberDetails small {
+  overflow-wrap: anywhere;
+}
 .memberActions {
+  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
   gap: 6px;
+}
+.memberActions > select {
+  flex: 0 1 132px;
+  min-width: 0;
+  max-width: 100%;
 }
 .memberList small {
   color: $muted;
@@ -271,35 +281,9 @@
     font-size: 13px;
   }
   .memberList article {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    row-gap: 12px;
-    align-items: center;
     padding: 15px 2px;
   }
-  .memberList article > div:not(.memberActions) {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-  }
-  .memberList article > div b,
-  .memberList article > div small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .memberList article > span {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .memberList article > select {
-    grid-column: 1 / 3;
-    grid-row: 2;
-    min-width: 0;
-    max-width: 100%;
-    width: 100%;
-  }
-  .memberList article > .memberActions {
+  .memberActions {
     grid-column: 1 / -1;
   }
   .categoryIntro b {
