@@ -1,4 +1,7 @@
-import { monthlyOccurrences } from "../transactions/monthly-occurrences";
+import {
+  expandMonthlyOccurrences,
+  monthlyOccurrences,
+} from "../transactions/monthly-occurrences";
 import { Controller, Get, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -170,17 +173,28 @@ export class DashboardController {
   ) {
     await this.access.assertEditor(user.id, workspaceId);
     const rows = await this.transactions.find({
-      where: {
-        workspaceId,
-        date: Between(from, to),
-        approvalStatus: Not(ApprovalStatus.CANCELLED),
-      },
+      where: [
+        {
+          workspaceId,
+          date: Between(from, to),
+          approvalStatus: Not(ApprovalStatus.CANCELLED),
+        },
+        {
+          workspaceId,
+          date: LessThanOrEqual(to),
+          recurrenceRule: "MONTHLY",
+          approvalStatus: Not(ApprovalStatus.CANCELLED),
+        },
+      ],
     });
+    // 매월 반복되는 정기 지출은 등록일이 조회 기간보다 이전이어도
+    // 기간 안에 발생하는 회차를 합산합니다.
+    const occurrences = expandMonthlyOccurrences(rows, from, to);
     const methods = await this.paymentMethods.findBy({ workspaceId });
-    const spent = rows
+    const spent = occurrences
       .filter((row) => row.type !== TransactionType.BALANCE)
       .reduce((sum, row) => sum + Number(row.amount), 0);
-    const fixed = rows
+    const fixed = occurrences
       .filter((row) => row.type === TransactionType.FIXED)
       .reduce((sum, row) => sum + Number(row.amount), 0);
     const { balance } = await this.balance(user, workspaceId, to);
@@ -192,10 +206,12 @@ export class DashboardController {
         ),
       )
       .map((card) => {
-        const used = rows
+        const used = occurrences
           .filter(
             (row) =>
-              row.paymentMethodId === card.id && !row.isPerformanceExcluded,
+              row.paymentMethodId === card.id &&
+              row.type !== TransactionType.BALANCE &&
+              !row.isPerformanceExcluded,
           )
           .reduce((sum, row) => sum + Number(row.amount), 0);
         const target = Number(card.targetPerformance);
@@ -214,7 +230,7 @@ export class DashboardController {
       fixed,
       variable: spent - fixed,
       balance,
-      count: rows.length,
+      count: occurrences.length,
       cards,
     };
   }

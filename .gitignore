@@ -4,6 +4,7 @@ node_modules
 # build outputs
 .next
 dist
+.test-dist
 
 # env files (keep .env.example)
 .env
