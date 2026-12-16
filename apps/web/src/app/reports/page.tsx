@@ -7,8 +7,10 @@ import { useQuery } from "@tanstack/react-query";
 import { PieChart } from "react-minimal-pie-chart";
 import { TransactionEditor } from "@/components/dashboard/TransactionEditor";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { CategoryPace } from "@/components/reports/CategoryPace";
 import { Input } from "@/components/ui/Input";
 import { api } from "@/lib/api";
+import { paceWindow } from "@/lib/category-pace";
 import {
   formatDate,
   monthBounds,
@@ -60,6 +62,20 @@ export default function ReportsPage() {
     queryFn: () => api.categoryReport(workspace!.id, range.from, range.to),
     enabled: Boolean(workspace && workspace.role !== "VIEWER"),
   });
+  // 카테고리별 페이스: 이번 달은 1일~오늘, 지난 달은 그 달 전체를 전월 전체와 비교합니다.
+  const today = toLocalDateString();
+  const pace = useMemo(() => paceWindow(month, today), [month, today]);
+  const previousMonthReport = useQuery({
+    queryKey: [
+      "category-report",
+      workspace?.id,
+      pace.previous.from,
+      pace.previous.to,
+    ],
+    queryFn: () =>
+      api.categoryReport(workspace!.id, pace.previous.from, pace.previous.to),
+    enabled: Boolean(workspace && workspace.role !== "VIEWER"),
+  });
 
   useEffect(() => {
     if (workspace?.role === "VIEWER")
@@ -72,6 +88,13 @@ export default function ReportsPage() {
     value: item.amount,
     color: palette[index % palette.length],
   }));
+  // 도넛 차트와 같은 색을 페이스 목록에서도 씁니다.
+  const categoryColors = Object.fromEntries(
+    categories.map((item, index) => [
+      item.category,
+      palette[index % palette.length],
+    ]),
+  );
   const top = categories[0];
   const popularFoodItems = data?.foodItems ?? [];
   const selectedIndex = categories.findIndex(
@@ -254,6 +277,26 @@ export default function ReportsPage() {
             </div>
           </section>
         )}
+
+        {!workspaceLoading &&
+          !isLoading &&
+          !isError &&
+          data &&
+          previousMonthReport.data &&
+          !pace.future && (
+            <CategoryPace
+              currentItems={data.transactions}
+              previousItems={previousMonthReport.data.transactions}
+              pace={pace}
+              colors={categoryColors}
+              selectedCategory={selectedCategory}
+              onSelectCategory={(category) =>
+                setSelectedCategory((current) =>
+                  current === category ? null : category,
+                )
+              }
+            />
+          )}
 
         {!workspaceLoading &&
           !isLoading &&
