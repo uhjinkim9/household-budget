@@ -1,0 +1,338 @@
+@use "../../app/styles/tokens" as *;
+
+.card {
+  @include card;
+  margin-top: 16px;
+  padding: 24px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid $line;
+}
+
+.header p,
+.header h2 {
+  margin: 0;
+}
+
+.header p {
+  color: $muted;
+  font-size: 12px;
+}
+
+.header h2 {
+  margin-top: 4px;
+  font-size: 18px;
+}
+
+.caption {
+  display: block;
+  margin-top: 5px;
+  color: $muted;
+  font-size: 12px;
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: $muted;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.previousSwatch {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  border-radius: 999px;
+  background: #d3dcd6;
+}
+
+.totalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 16px 0 4px;
+  padding: 16px 18px;
+  border-radius: $radius-sm;
+  background: #f5f8f5;
+}
+
+.totalRow > div {
+  display: grid;
+  gap: 5px;
+}
+
+.totalRow span {
+  color: $muted;
+  font-size: 12px;
+}
+
+.totalRow strong {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+
+.totalMeta {
+  justify-items: end;
+  text-align: right;
+}
+
+.totalMeta small {
+  color: $muted;
+  font-size: 12px;
+}
+
+.totalMeta b {
+  color: $ink;
+  font-size: 13px;
+}
+
+.totalMeta .previousTotal {
+  color: $muted;
+}
+
+.badge {
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #eef1ee;
+  color: $muted;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge[data-status="FAST"] {
+  background: #fbebdf;
+  color: #c16c31;
+}
+
+.badge[data-status="SLOW"] {
+  background: $mint;
+  color: $green;
+}
+
+.badge[data-status="NEW"] {
+  background: #e8edf7;
+  color: #5571a7;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-bottom: 1px solid rgba($line, 0.7);
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.list button:hover {
+  background: #f3f7f4;
+}
+
+.list button:focus-visible {
+  outline: 2px solid rgba($green, 0.45);
+  outline-offset: 2px;
+}
+
+.list button.selected {
+  background: #f3f7f4;
+  box-shadow: inset 0 0 0 1px rgba($green, 0.28);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.body {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.head b {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef1ee;
+}
+
+.track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+}
+
+.previousBar {
+  background: #d3dcd6;
+}
+
+.currentBar {
+  max-width: 100%;
+}
+
+.amounts {
+  color: $muted;
+  font-size: 12px;
+}
+
+.delta {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  text-align: right;
+}
+
+.delta strong {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.delta small {
+  color: $muted;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.totalRow[data-status="FAST"] .totalMeta small b,
+.totalRow[data-status="NEW"] .totalMeta small b {
+  color: #c16c31;
+}
+
+.totalRow[data-status="SLOW"] .totalMeta small b {
+  color: $green;
+}
+
+.empty {
+  margin: 0;
+  padding: 34px 10px 20px;
+  color: $muted;
+  font-size: 13px;
+  text-align: center;
+}
+
+.note {
+  margin: 14px 0 0;
+  color: $muted;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 850px) {
+  .header h2 {
+    font-size: 16px;
+  }
+
+  .totalRow strong {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 620px) {
+  .card {
+    padding: 20px 16px;
+  }
+
+  .header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .totalRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .totalMeta {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .list button {
+    grid-template-columns: 10px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .delta {
+    grid-column: 2;
+    justify-items: start;
+    grid-auto-flow: column;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+:global(html[data-large-text]) {
+  .header h2 {
+    font-size: 21px;
+  }
+
+  .caption,
+  .legend,
+  .amounts,
+  .delta small,
+  .totalRow span,
+  .totalMeta small,
+  .note {
+    font-size: 15px;
+  }
+
+  .head b,
+  .delta strong {
+    font-size: 17px;
+  }
+
+  .totalRow strong {
+    font-size: 26px;
+  }
+}
