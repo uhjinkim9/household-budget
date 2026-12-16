@@ -1,13 +1,19 @@
 import Link from "next/link";
 import type { PaymentMethod, Transaction } from "@/lib/types";
+import { cardUsageHref, summarizeCardUsage } from "@/lib/card-usage";
 import s from "./CardPerformance.module.scss";
 export function CardPerformance({
   cards,
   items,
+  monthFrom,
+  monthTo,
 }: {
   cards: PaymentMethod[];
   items: Transaction[];
+  monthFrom: string;
+  monthTo: string;
 }) {
+  const usages = summarizeCardUsage(cards, items, monthFrom, monthTo);
   return (
     <section className={s.panel}>
       <header>
@@ -15,19 +21,18 @@ export function CardPerformance({
           <h2>이번 달 카드 사용액</h2>
           <p>이번 달 목표 달성 현황이에요</p>
         </div>
-          <Link href="/payment-methods">카드·현금 관리</Link>
+        <Link href="/payment-methods">카드·현금 관리</Link>
       </header>
       <div className={s.list}>
-        {cards.map((card) => {
-          const used = items
-              .filter(
-                (x) => x.paymentMethodId === card.id && x.type !== "BALANCE",
-              )
-              .reduce((a, b) => a + Number(b.amount), 0),
-            target = Number(card.targetPerformance ?? 0),
-            progress = Math.min(100, target ? (used / target) * 100 : 0);
+        {usages.map((card) => {
+          const { used, target, progress } = card;
           return (
-            <article key={card.id}>
+            <Link
+              key={card.id}
+              className={s.cardRow}
+              href={cardUsageHref(card.id, monthFrom)}
+              aria-label={`${card.name} 이번 달 사용 내역 보기`}
+            >
               <div className={s.cardIcon}>▰</div>
               <div className={s.info}>
                 <div>
@@ -47,7 +52,7 @@ export function CardPerformance({
                 </small>
               </div>
               <strong>{Math.round(progress)}%</strong>
-            </article>
+            </Link>
           );
         })}
       </div>

@@ -16,3 +16,25 @@ export function monthlyOccurrences(
   }
   return dates;
 }
+
+/**
+ * 조회 기간에 발생하는 거래 목록으로 펼칩니다.
+ * 매월 반복되는 정기 거래는 원래 등록일이 기간보다 이전이어도
+ * 기간 안의 회차를 모두 포함하고, 반복 거래가 아닌 항목은 기간 안에 있을 때만 남깁니다.
+ */
+export function expandMonthlyOccurrences<
+  T extends {
+    date: string;
+    recurrenceRule?: string | null;
+    recurrenceStopDate?: string | null;
+    recurrenceExceptions?: string[];
+  },
+>(rows: T[], from: string, to: string): T[] {
+  return rows.flatMap((row) =>
+    row.recurrenceRule === "MONTHLY"
+      ? monthlyOccurrences(row, from, to).map((date) => ({ ...row, date }))
+      : row.date >= from && row.date <= to
+        ? [row]
+        : [],
+  );
+}

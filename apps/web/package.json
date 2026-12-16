@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:card-usage": "tsc src/lib/card-usage.ts src/lib/recurring-transaction.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/card-usage.test.cjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.0",

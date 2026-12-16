@@ -311,7 +311,9 @@ export default function Dashboard() {
           <aside>
             <CardPerformance
               cards={methods.filter((x) => x.type.includes("CARD"))}
-              items={monthlyItems}
+              items={items}
+              monthFrom={currentMonth.from}
+              monthTo={currentMonth.to}
             />
           </aside>
         </div>

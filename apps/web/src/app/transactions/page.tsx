@@ -62,6 +62,8 @@ export default function TransactionsPage() {
     const value = params.get("type");
     if (value && value in labels) setFilter(value as Filter);
     setPaymentMethodId(params.get("paymentMethodId") ?? "");
+    const month = params.get("month");
+    if (month && /^\d{4}-\d{2}$/.test(month)) setReferenceDate(`${month}-01`);
   }, []);
 
   const range = useMemo(() => {
