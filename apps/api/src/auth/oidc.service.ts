@@ -457,6 +457,29 @@ export class OidcService {
     return url.toString();
   }
 
+  async presence(id: string, userId: string, timeZone: string) {
+    if (!isUUID(id)) return;
+    const session = await this.sessions.findOneBy({ id, userId });
+    if (!session) return;
+    const send = (current: OidcSession) =>
+      this.identity.presence(this.crypto.decrypt(current.accessTokenEncrypted), timeZone);
+    if (session.expiresAt.getTime() > Date.now() && (await send(session)) !== 401)
+      return;
+    await send(await this.refreshSession(session, true));
+  }
+
+  private readonly refreshing = new Map<string, Promise<OidcSession>>();
+
+  private refreshSession(session: OidcSession, background = false) {
+    const pending = this.refreshing.get(session.id);
+    if (pending) return pending;
+    const task = this.rotateSession(session, background).finally(() => {
+      this.refreshing.delete(session.id);
+    });
+    this.refreshing.set(session.id, task);
+    return task;
+  }
+
   async ensureActive(oidcSessionId: string) {
     if (!oidcSessionId) return;
     if (!isUUID(oidcSessionId)) {
@@ -469,12 +492,21 @@ export class OidcService {
       );
     if (session.userId) await requireActiveUser(this.dataSource.manager, session.userId);
     if (session.expiresAt.getTime() > Date.now() + 30_000) return;
+    await this.refreshSession(session);
+  }
+
+  private async rotateSession(previous: OidcSession, background: boolean) {
+    // Another request may have rotated the token while Identity returned a 401.
+    const session = await this.sessions.findOneBy({ id: previous.id });
+    if (!session || session.userId !== previous.userId)
+      throw new UnauthorizedException("Mercury 로그인 세션을 찾을 수 없습니다.");
+    if (session.accessTokenEncrypted !== previous.accessTokenEncrypted) return session;
     if (
       !session.refreshTokenEncrypted ||
       (session.refreshExpiresAt &&
         session.refreshExpiresAt.getTime() <= Date.now())
     ) {
-      await this.sessions.delete(session.id);
+      if (!background) await this.sessions.delete(session.id);
       throw new UnauthorizedException("Mercury 로그인 세션이 만료되었습니다.");
     }
     const response = await fetch((await this.discovery()).token_endpoint, {
@@ -488,7 +520,7 @@ export class OidcService {
       }),
     });
     if (!response.ok) {
-      await this.sessions.delete(session.id);
+      if (!background) await this.sessions.delete(session.id);
       throw new UnauthorizedException(
         "Mercury 계정이 만료되었거나 더 이상 사용할 수 없습니다.",
       );
@@ -499,7 +531,7 @@ export class OidcService {
       throw new UnauthorizedException(
         "Mercury 세션 사용자가 일치하지 않습니다.",
       );
-    await this.identity.sync(tokens.access_token);
+    if (!background) await this.identity.sync(tokens.access_token);
     session.accessTokenEncrypted = this.crypto.encrypt(tokens.access_token);
     if (tokens.refresh_token)
       session.refreshTokenEncrypted = this.crypto.encrypt(tokens.refresh_token);
@@ -519,6 +551,7 @@ export class OidcService {
     });
     if (!updated.affected)
       throw new UnauthorizedException("Mercury 로그인 세션을 찾을 수 없습니다.");
+    return session;
   }
 
   private async saveSession(

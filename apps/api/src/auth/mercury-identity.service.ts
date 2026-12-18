@@ -29,6 +29,22 @@ export class MercuryIdentityService {
     );
   }
 
+  async presence(accessToken: string, timeZone: string) {
+    if (!this.baseUrl) return;
+    const response = await fetch(`${this.baseUrl}/v1/me/presence`, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ timeZone }),
+    });
+    await response.body?.cancel();
+    return response.status;
+  }
+
   async sync(accessToken: string) {
     if (!this.baseUrl)
       throw new ServiceUnavailableException(

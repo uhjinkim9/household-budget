@@ -49,12 +49,14 @@ export async function publicPost<T>(
 
 export function storeSession(data: AuthResponse) {
   localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  window.dispatchEvent(new Event("budget:session-change"));
 }
 
 export function removeStoredSession() {
   localStorage.removeItem("budget-token");
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+  window.dispatchEvent(new Event("budget:session-change"));
 }
 
 async function fetchWithAccessToken(path: string, init?: RequestInit) {
@@ -112,11 +114,15 @@ async function parseResponse<T>(response: Response): Promise<T> {
 
 async function rejectDormant(response: Response) {
   if (response.status !== 401) return;
-  const body = await response.clone().json().catch(() => null);
+  const body = await response
+    .clone()
+    .json()
+    .catch(() => null);
   if (body?.code !== "ACCOUNT_DORMANT") return;
   if (typeof window !== "undefined") {
     removeStoredSession();
-    if (window.location.pathname !== "/profile") window.location.replace("/profile?dormant=1");
+    if (window.location.pathname !== "/profile")
+      window.location.replace("/profile?dormant=1");
   }
   throw new DormantSessionError(body.message);
 }

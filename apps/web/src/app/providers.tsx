@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hasSession } from "@/lib/auth";
+import { watchPresence } from "@/lib/presence";
 import { request } from "@/lib/http";
 import { applyLargeText, readLargeText } from "@/lib/text-size";
 
@@ -11,6 +12,10 @@ const appPage = /^\/(home|transactions|reports|savings|payment-methods|members|s
 
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const completingLogin = pathname.startsWith("/auth/");
+  useEffect(() => {
+    if (!completingLogin) return watchPresence();
+  }, [completingLogin]);
   const accessRecorded = useRef(false);
   const [queryClient] = useState(
     () =>

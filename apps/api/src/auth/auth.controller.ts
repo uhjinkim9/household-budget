@@ -1,10 +1,17 @@
-import { Body, Controller, GoneException, Post, Req, Res } from "@nestjs/common";
-import { IsEmail, IsString } from "class-validator";
+import { Body, Controller, GoneException, HttpCode, Post, Req, Res } from "@nestjs/common";
+import { IsEmail, IsString, IsTimeZone, MaxLength } from "class-validator";
 import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
 import { OidcService } from "./oidc.service";
 import { AuthService } from "./auth.service";
 import { DormantAccountException } from "./require-active-user";
+
+class PresenceDto {
+  @IsString()
+  @MaxLength(128)
+  @IsTimeZone()
+  timeZone!: string;
+}
 
 class LoginDto {
   @IsEmail()
@@ -64,6 +71,19 @@ export class AuthController {
     } catch (error) {
       if (error instanceof DormantAccountException) this.cookies.setDormant(response);
       throw error;
+    }
+  }
+
+  @Post("presence")
+  @HttpCode(204)
+  async presence(@Req() request: Request, @Body() dto: PresenceDto) {
+    try {
+      const id = this.cookies.read(request, "budget-oidc-session");
+      if (!id || this.cookies.read(request, "budget-dormant") === "1") return;
+      const user = await this.auth.sessionUser(this.cookies.read(request, "budget-refresh-token"));
+      await this.oidc.presence(id, user.id, dto.timeZone);
+    } catch {
+      // Presence is best effort and must never change the browser's session.
     }
   }
 

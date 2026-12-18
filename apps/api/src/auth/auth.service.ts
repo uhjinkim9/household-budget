@@ -169,6 +169,10 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string) {
+    return this.accessResponse(await this.sessionUser(refreshToken));
+  }
+
+  async sessionUser(refreshToken: string) {
     if (!refreshToken) throw new UnauthorizedException("로그인이 필요합니다.");
     const session = await this.refreshSessions.findOneBy({
       tokenHash: this.hashToken(refreshToken),
@@ -177,8 +181,7 @@ export class AuthService {
       if (session) await this.refreshSessions.delete(session.id);
       throw new UnauthorizedException("로그인 세션이 만료되었습니다.");
     }
-    const user = await requireActiveUser(this.db.manager, session.userId);
-    return this.accessResponse(user);
+    return requireActiveUser(this.db.manager, session.userId);
   }
 
   async logout(refreshToken: string) {

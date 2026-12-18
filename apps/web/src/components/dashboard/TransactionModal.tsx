@@ -75,7 +75,10 @@ export function TransactionModal({
 }) {
   const activeType = transaction?.type ?? type;
   const focusTitleOnDesktop = useCallback((input: HTMLInputElement | null) => {
-    if (input && !window.matchMedia("(max-width: 600px), (pointer: coarse)").matches) {
+    if (
+      input &&
+      !window.matchMedia("(max-width: 600px), (pointer: coarse)").matches
+    ) {
       input.focus({ preventScroll: true });
     }
   }, []);
@@ -83,15 +86,27 @@ export function TransactionModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copying, setCopying] = useState(initialCopyMode);
   const [dateOverride, setDateOverride] = useState<string>();
-  const selectedDate = dateOverride ?? (copying ? transaction?.date : transaction?.seriesDate ?? transaction?.date) ?? date;
-  const [rollToBusinessDay, setRollToBusinessDay] = useState(transaction?.rollToBusinessDay ?? false);
+  const selectedDate =
+    dateOverride ??
+    (copying
+      ? transaction?.date
+      : (transaction?.seriesDate ?? transaction?.date)) ??
+    date;
+  const [rollToBusinessDay, setRollToBusinessDay] = useState(
+    transaction?.rollToBusinessDay ?? false,
+  );
   const effectiveDate = useQuery({
     queryKey: ["next-business-day", selectedDate],
     queryFn: () => api.nextBusinessDay(selectedDate),
-    enabled: activeType === "FIXED" && rollToBusinessDay && /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(selectedDate),
+    enabled:
+      activeType === "FIXED" &&
+      rollToBusinessDay &&
+      /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(selectedDate),
   });
   const [error, setError] = useState("");
-  const [paymentMethodId, setPaymentMethodId] = useState(transaction?.paymentMethodId ?? "");
+  const [paymentMethodId, setPaymentMethodId] = useState(
+    transaction?.paymentMethodId ?? "",
+  );
   const creditCards = methods.filter((method) => method.type === "CREDIT_CARD");
   const existingPrepayment =
     activeType === "BALANCE" &&
@@ -103,7 +118,8 @@ export function TransactionModal({
     if (!Number.isFinite(value)) return null;
     return existingPrepayment ? Math.abs(value) : value;
   });
-  const [creditCardPrepayment, setCreditCardPrepayment] = useState(existingPrepayment);
+  const [creditCardPrepayment, setCreditCardPrepayment] =
+    useState(existingPrepayment);
   const [prepaymentCardId, setPrepaymentCardId] = useState(
     existingPrepayment ? (transaction?.paymentMethodId ?? "") : "",
   );
@@ -119,22 +135,30 @@ export function TransactionModal({
     (transaction?.foodItems ?? []).map((item) => ({ ...item })),
   );
   const selectedCategory = category || categories[0]?.name || "";
-  const [savingsPlanId, setSavingsPlanId] = useState(transaction?.savingsPlanId ?? "");
+  const [savingsPlanId, setSavingsPlanId] = useState(
+    transaction?.savingsPlanId ?? "",
+  );
   const savings = useQuery({
     queryKey: ["savings", workspaceId],
     queryFn: () => savingsApi.list(workspaceId),
-    enabled: Boolean(workspaceId && activeType && activeType !== "BALANCE" && selectedCategory === "저축" && !readOnly),
+    enabled: Boolean(
+      workspaceId &&
+      activeType &&
+      activeType !== "BALANCE" &&
+      selectedCategory === "저축" &&
+      !readOnly,
+    ),
   });
   const [showAdditional, setShowAdditional] = useState(
     readOnly ||
-      Boolean(
-        transaction?.memo ||
-          transaction?.savingsPlanId ||
-          transaction?.foodItems?.length ||
-          transaction?.isPerformanceExcluded ||
-          transaction?.balanceMode === "MONTHLY_RESET" ||
-          existingPrepayment,
-      ),
+    Boolean(
+      transaction?.memo ||
+      transaction?.savingsPlanId ||
+      transaction?.foodItems?.length ||
+      transaction?.isPerformanceExcluded ||
+      transaction?.balanceMode === "MONTHLY_RESET" ||
+      existingPrepayment,
+    ),
   );
   const editing = Boolean(transaction) && !copying;
   const categoryOptions =
@@ -151,8 +175,7 @@ export function TransactionModal({
 
   if (!activeType) return null;
   const isBudgetDeduction =
-    activeType === "BALANCE" &&
-    (creditCardPrepayment || amountIsNegative);
+    activeType === "BALANCE" && (creditCardPrepayment || amountIsNegative);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,11 +196,14 @@ export function TransactionModal({
           amount: creditCardPrepayment
             ? -Math.abs(enteredAmount)
             : enteredAmount,
-          category: activeType === "BALANCE" ? "예산" : String(form.get("category")),
-          rollToBusinessDay: activeType === "FIXED" ? rollToBusinessDay : undefined,
-          savingsPlanId: activeType !== "BALANCE" && selectedCategory === "저축"
-            ? savingsPlanId || undefined
-            : undefined,
+          category:
+            activeType === "BALANCE" ? "예산" : String(form.get("category")),
+          rollToBusinessDay:
+            activeType === "FIXED" ? rollToBusinessDay : undefined,
+          savingsPlanId:
+            activeType !== "BALANCE" && selectedCategory === "저축"
+              ? savingsPlanId || undefined
+              : undefined,
           memo: String(form.get("memo") || "").trim() || undefined,
           date: String(form.get("date")),
           paymentMethodId: creditCardPrepayment
@@ -198,13 +224,13 @@ export function TransactionModal({
           foodItems:
             activeType !== "BALANCE" && category === "식비"
               ? foodItems
-                  .filter((item) => item.name.trim())
-                  .map((item) => ({
-                    name: item.name.trim(),
-                    unitPrice: Number(item.unitPrice),
-                    quantity: Math.trunc(Number(item.quantity)),
-                    expirationDate: item.expirationDate || undefined,
-                  }))
+                .filter((item) => item.name.trim())
+                .map((item) => ({
+                  name: item.name.trim(),
+                  unitPrice: Number(item.unitPrice),
+                  quantity: Math.trunc(Number(item.quantity)),
+                  expirationDate: item.expirationDate || undefined,
+                }))
               : [],
         },
         { copy: copying },
@@ -247,7 +273,9 @@ export function TransactionModal({
         size={category === "식비" ? "wide" : "default"}
       >
         <form className={s.form} onSubmit={submit}>
-          <FormField label={activeType === "BALANCE" ? "내역 이름" : "어디에 썼나요?"}>
+          <FormField
+            label={activeType === "BALANCE" ? "내역 이름" : "어디에 썼나요?"}
+          >
             <Input
               name="title"
               lang="ko"
@@ -263,14 +291,18 @@ export function TransactionModal({
           </FormField>
 
           <div className={s.row}>
-            <FormField label={activeType === "BALANCE" ? "금액" : "얼마를 썼나요?"}>
+            <FormField
+              label={activeType === "BALANCE" ? "금액" : "얼마를 썼나요?"}
+            >
               <MoneyInput
                 name="amount"
                 required
                 className={isBudgetDeduction ? s.deductionInput : undefined}
                 value={amount}
                 onValueChange={setAmount}
-                allowNegative={activeType === "BALANCE" && !creditCardPrepayment}
+                allowNegative={
+                  activeType === "BALANCE" && !creditCardPrepayment
+                }
                 onNegativeChange={(negative) =>
                   setAmountIsNegative(creditCardPrepayment || negative)
                 }
@@ -283,7 +315,9 @@ export function TransactionModal({
                 </small>
               )}
             </FormField>
-            <FormField label={activeType === "BALANCE" ? "날짜" : "언제 썼나요?"}>
+            <FormField
+              label={activeType === "BALANCE" ? "날짜" : "언제 썼나요?"}
+            >
               <Input
                 name="date"
                 type="date"
@@ -297,11 +331,16 @@ export function TransactionModal({
           </div>
 
           {activeType === "FIXED" && (
-            <Checkbox checked={rollToBusinessDay} disabled={readOnly}
-              onChange={(event) => setRollToBusinessDay(event.target.checked)}>
+            <Checkbox
+              checked={rollToBusinessDay}
+              disabled={readOnly}
+              onChange={(event) => setRollToBusinessDay(event.target.checked)}
+            >
               주말·공휴일이면 다음 영업일로 이월
               {rollToBusinessDay && effectiveDate.data && (
-                <small>이 날짜의 이체 예정일은 {effectiveDate.data.date}이에요.</small>
+                <small>
+                  이 날짜의 이체 예정일은 {effectiveDate.data.date}이에요.
+                </small>
               )}
             </Checkbox>
           )}
@@ -335,7 +374,9 @@ export function TransactionModal({
                   if (event.target.value === "저축") {
                     setShowAdditional(true);
                     const transfer = methods.find(
-                      (method) => method.type === "BANK_ACCOUNT" && method.name === "이체",
+                      (method) =>
+                        method.type === "BANK_ACCOUNT" &&
+                        method.name === "이체",
                     );
                     if (transfer) setPaymentMethodId(transfer.id);
                   }
@@ -364,7 +405,11 @@ export function TransactionModal({
             >
               <span>
                 <b>추가 정보 입력</b>
-                <small>{selectedCategory === "저축" ? "저축 연결, 메모" : "식재료, 메모, 카드 실적 제외"}</small>
+                <small>
+                  {selectedCategory === "저축"
+                    ? "저축 연결, 메모"
+                    : "식재료, 메모, 카드 실적 제외"}
+                </small>
               </span>
               <i aria-hidden="true">⌄</i>
             </button>
@@ -376,141 +421,164 @@ export function TransactionModal({
               className={s.additionalFields}
               hidden={!showAdditional}
             >
-          {selectedCategory === "저축" && !readOnly && (
-            <FormField label="어떤 저축에 납입했나요?" hint="선택한 저축의 납입액에 반영돼요.">
-              <Select value={savingsPlanId} onChange={(event) => {
-                const id = event.target.value;
-                setSavingsPlanId(id);
-                const plan = savings.data?.find((item) => item.id === id);
-                if (plan) {
-                  setAmount(plan.monthlyAmount);
-                  if (activeType === "FIXED") {
-                    setRollToBusinessDay(plan.rollToBusinessDay ?? false);
-                  }
-                }
-              }}>
-                <option value="">연결 안 함</option>
-                {transaction?.savingsPlanId && !savings.data?.some((plan) => plan.id === transaction.savingsPlanId) && (
-                  <option value={transaction.savingsPlanId}>현재 연결 유지</option>
-                )}
-                {savings.data?.map((plan) => (
-                  <option key={plan.id} value={plan.id}>{plan.name} · {plan.bank}</option>
-                ))}
-              </Select>
-              {savings.isError && <small role="alert">저축 목록을 불러오지 못했어요.</small>}
-              {savings.data?.length === 0 && <Link href="/savings">저축 관리 열기</Link>}
-            </FormField>
-          )}
-          {category === "식비" && (
-            <section className={s.foodItems}>
-              <div className={s.foodItemsHeader}>
-                <div>
-                  <b>식재료 정보</b>
-                  <small>구매한 식재료와 유통기한을 기록해보세요.</small>
-                </div>
-                {!readOnly && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() =>
-                      setFoodItems((current) => [
-                        ...current,
-                        {
-                          name: "",
-                          unitPrice: 0,
-                          quantity: 1,
-                          expirationDate: "",
-                        },
-                      ])
-                    }
-                  >
-                    + 식재료 정보 추가
-                  </Button>
-                )}
-              </div>
-              {foodItems.map((item, index) => (
-                <div className={s.foodItemRow} key={item.id ?? index}>
-                  <Input
-                    lang="ko"
-                    inputMode="text"
-                    value={item.name}
-                    onChange={(event) =>
-                      updateFoodItem(index, { name: event.target.value })
-                    }
-                    placeholder="식재료명"
-                    aria-label="식재료명"
-                    required
-                    disabled={readOnly}
-                  />
-                  <MoneyInput
-                    name={`foodItemUnitPrice-${index}`}
-                    value={Number(item.unitPrice)}
-                    onValueChange={(value) =>
-                      updateFoodItem(index, { unitPrice: value ?? 0 })
-                    }
-                    placeholder="단가"
-                    aria-label="단가"
-                    required
-                    disabled={readOnly}
-                  />
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={item.quantity}
-                    onChange={(event) =>
-                      updateFoodItem(index, {
-                        quantity: Math.trunc(Number(event.target.value)),
-                      })
-                    }
-                    placeholder="수량"
-                    aria-label="수량"
-                    required
-                    disabled={readOnly}
-                  />
-                  <Input
-                    type="date"
-                    value={item.expirationDate ?? ""}
-                    onChange={(event) =>
-                      updateFoodItem(index, {
-                        expirationDate: event.target.value,
-                      })
-                    }
-                    aria-label="유통기한"
-                    disabled={readOnly}
-                  />
-                  {!readOnly && (
-                    <button
-                      className={s.removeFoodItem}
-                      type="button"
-                      aria-label={`${item.name || "식재료"} 삭제`}
-                      onClick={() =>
-                        setFoodItems((current) =>
-                          current.filter((_, itemIndex) => itemIndex !== index),
-                        )
+              {selectedCategory === "저축" && !readOnly && (
+                <FormField
+                  label="어떤 저축에 납입했나요?"
+                  hint="선택한 저축의 납입액에 반영돼요."
+                >
+                  <Select
+                    value={savingsPlanId}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      setSavingsPlanId(id);
+                      const plan = savings.data?.find((item) => item.id === id);
+                      if (plan) {
+                        setAmount(plan.monthlyAmount);
+                        if (activeType === "FIXED") {
+                          setRollToBusinessDay(plan.rollToBusinessDay ?? false);
+                        }
                       }
-                    >
-                      ×
-                    </button>
+                    }}
+                  >
+                    <option value="">연결 안 함</option>
+                    {transaction?.savingsPlanId &&
+                      !savings.data?.some(
+                        (plan) => plan.id === transaction.savingsPlanId,
+                      ) && (
+                        <option value={transaction.savingsPlanId}>
+                          현재 연결 유지
+                        </option>
+                      )}
+                    {savings.data?.map((plan) => (
+                      <option key={plan.id} value={plan.id}>
+                        {plan.name} · {plan.bank}
+                      </option>
+                    ))}
+                  </Select>
+                  {savings.isError && (
+                    <small role="alert">저축 목록을 불러오지 못했어요.</small>
                   )}
-                </div>
-              ))}
-              {foodItems.length === 0 && (
-                <p className={s.emptyFoodItems}>
-                  추가 버튼을 눌러 식재료를 입력할 수 있어요.
-                </p>
+                  {savings.data?.length === 0 && (
+                    <Link href="/savings">저축 관리 열기</Link>
+                  )}
+                </FormField>
               )}
-            </section>
-          )}
+              {category === "식비" && (
+                <section className={s.foodItems}>
+                  <div className={s.foodItemsHeader}>
+                    <div>
+                      <b>식재료 정보</b>
+                      <small>구매한 식재료와 유통기한을 기록해보세요.</small>
+                    </div>
+                    {!readOnly && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() =>
+                          setFoodItems((current) => [
+                            ...current,
+                            {
+                              name: "",
+                              unitPrice: 0,
+                              quantity: 1,
+                              expirationDate: "",
+                            },
+                          ])
+                        }
+                      >
+                        + 식재료 정보 추가
+                      </Button>
+                    )}
+                  </div>
+                  {foodItems.map((item, index) => (
+                    <div className={s.foodItemRow} key={item.id ?? index}>
+                      <Input
+                        lang="ko"
+                        inputMode="text"
+                        value={item.name}
+                        onChange={(event) =>
+                          updateFoodItem(index, { name: event.target.value })
+                        }
+                        placeholder="식재료명"
+                        aria-label="식재료명"
+                        required
+                        disabled={readOnly}
+                      />
+                      <MoneyInput
+                        name={`foodItemUnitPrice-${index}`}
+                        value={Number(item.unitPrice)}
+                        onValueChange={(value) =>
+                          updateFoodItem(index, { unitPrice: value ?? 0 })
+                        }
+                        placeholder="단가"
+                        aria-label="단가"
+                        required
+                        disabled={readOnly}
+                      />
+                      <Input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={item.quantity}
+                        onChange={(event) =>
+                          updateFoodItem(index, {
+                            quantity: Math.trunc(Number(event.target.value)),
+                          })
+                        }
+                        placeholder="수량"
+                        aria-label="수량"
+                        required
+                        disabled={readOnly}
+                      />
+                      <Input
+                        type="date"
+                        value={item.expirationDate ?? ""}
+                        onChange={(event) =>
+                          updateFoodItem(index, {
+                            expirationDate: event.target.value,
+                          })
+                        }
+                        aria-label="유통기한"
+                        disabled={readOnly}
+                      />
+                      {!readOnly && (
+                        <button
+                          className={s.removeFoodItem}
+                          type="button"
+                          aria-label={`${item.name || "식재료"} 삭제`}
+                          onClick={() =>
+                            setFoodItems((current) =>
+                              current.filter(
+                                (_, itemIndex) => itemIndex !== index,
+                              ),
+                            )
+                          }
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {foodItems.length === 0 && (
+                    <p className={s.emptyFoodItems}>
+                      추가 버튼을 눌러 식재료를 입력할 수 있어요.
+                    </p>
+                  )}
+                </section>
+              )}
 
-              {selectedCategory !== "저축" && <Checkbox
-                name="isPerformanceExcluded"
-                defaultChecked={transaction?.isPerformanceExcluded ?? false}
-                disabled={readOnly}
-              >
-                카드 실적에서 제외
-                <small>카드 사용액에는 남기되 실적 합계에는 포함하지 않아요.</small>
-              </Checkbox>}
+              {selectedCategory !== "저축" && (
+                <Checkbox
+                  name="isPerformanceExcluded"
+                  defaultChecked={transaction?.isPerformanceExcluded ?? false}
+                  disabled={readOnly}
+                >
+                  카드 실적에서 제외
+                  <small>
+                    카드 사용액에는 남기되 실적 합계에는 포함하지 않아요.
+                  </small>
+                </Checkbox>
+              )}
 
               <FormField
                 label="메모 (선택)"
@@ -570,7 +638,9 @@ export function TransactionModal({
                 <FormField label="결제 신용카드">
                   <Select
                     value={prepaymentCardId}
-                    onChange={(event) => setPrepaymentCardId(event.target.value)}
+                    onChange={(event) =>
+                      setPrepaymentCardId(event.target.value)
+                    }
                     required
                     disabled={readOnly}
                   >
@@ -588,7 +658,7 @@ export function TransactionModal({
                 defaultChecked={transaction?.balanceMode === "MONTHLY_RESET"}
                 disabled={readOnly || creditCardPrepayment}
               >
-                매월 이 날짜에 예산 초기화
+                매월 반복
                 <small>
                   선택하면 매월 등록일에 입력한 금액으로 다시 시작해요. 선택하지
                   않으면 예산과 체크카드 소비를 계속 누적해요.
@@ -658,8 +728,12 @@ export function TransactionModal({
       </Modal>
 
       {confirmDelete && transaction && (
-        <DeleteTransactionConfirm transaction={transaction} loading={loading}
-          onClose={() => setConfirmDelete(false)} onConfirm={remove} />
+        <DeleteTransactionConfirm
+          transaction={transaction}
+          loading={loading}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={remove}
+        />
       )}
     </>
   );
