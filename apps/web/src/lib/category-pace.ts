@@ -8,6 +8,17 @@
  *   서버가 내려준 거래 내역을 그대로 사용합니다.
  */
 
+/** 카테고리별 페이스 섹션의 펼침 상태를 기억하는 localStorage 키. */
+export const CATEGORY_PACE_EXPANDED_KEY = "budget-category-pace-expanded";
+
+/**
+ * 저장된 펼침 상태 값을 해석합니다.
+ * 저장된 값이 없거나 예상 밖의 값이면 기본값(접힘)으로 봅니다.
+ */
+export function parsePaceExpanded(value: string | null | undefined): boolean {
+  return value === "1";
+}
+
 /** 전월 같은 기간 대비 ±10% 안쪽이면 "비슷"으로 봅니다. */
 export const PACE_SIMILAR_RATE = 10;
 /** 금액 차이가 이보다 작으면 비율이 커도 "비슷"으로 봅니다(소액 카테고리 흔들림 방지). */

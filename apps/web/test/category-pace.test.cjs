@@ -1,8 +1,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
+  CATEGORY_PACE_EXPANDED_KEY,
   PACE_NOISE_FLOOR,
   PACE_SIMILAR_RATE,
+  parsePaceExpanded,
   paceWindow,
   paceStatus,
   categoryAmounts,
@@ -184,6 +186,15 @@ test("카테고리별 페이스: 비교할 지출이 없으면 빈 결과를 돌
   assert.deepEqual(report.rows, []);
   assert.equal(report.total.current, 0);
   assert.equal(report.total.status, "SIMILAR");
+});
+
+test("카테고리별 페이스 펼침 상태는 저장된 값이 있을 때만 펼침으로 본다", () => {
+  assert.equal(CATEGORY_PACE_EXPANDED_KEY, "budget-category-pace-expanded");
+  assert.equal(parsePaceExpanded(null), false);
+  assert.equal(parsePaceExpanded(undefined), false);
+  assert.equal(parsePaceExpanded(""), false);
+  assert.equal(parsePaceExpanded("0"), false);
+  assert.equal(parsePaceExpanded("1"), true);
 });
 
 test("증감액·증감률 표기", () => {
