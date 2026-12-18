@@ -19,6 +19,10 @@ import {
 import { AuthUser } from "../auth/auth-user.decorator";
 import { WorkspaceAccessService } from "../workspaces/workspace-access.service";
 import { KoreanBusinessDayService } from "../holidays/korean-business-day.service";
+import {
+  DashboardBalanceQueryDto,
+  DashboardDateRangeQueryDto,
+} from "./dto/dashboard-query.dto";
 
 @UseGuards(AuthGuard("jwt"))
 @Controller("dashboard")
@@ -35,9 +39,9 @@ export class DashboardController {
   @Get("balance")
   async balance(
     @AuthUser() user: { id: string },
-    @Query("workspaceId") workspaceId: string,
-    @Query("asOf") asOf: string,
+    @Query() query: DashboardBalanceQueryDto,
   ) {
+    const { workspaceId, asOf } = query;
     await this.access.assertEditor(user.id, workspaceId);
     const eligible = { workspaceId, approvalStatus: Not(ApprovalStatus.CANCELLED) };
     const rows = await this.transactions.find({
@@ -167,10 +171,9 @@ export class DashboardController {
   @Get("summary")
   async summary(
     @AuthUser() user: { id: string },
-    @Query("workspaceId") workspaceId: string,
-    @Query("from") from: string,
-    @Query("to") to: string,
+    @Query() query: DashboardDateRangeQueryDto,
   ) {
+    const { workspaceId, from, to } = query;
     await this.access.assertEditor(user.id, workspaceId);
     const rows = await this.transactions.find({
       where: [
@@ -197,7 +200,7 @@ export class DashboardController {
     const fixed = occurrences
       .filter((row) => row.type === TransactionType.FIXED)
       .reduce((sum, row) => sum + Number(row.amount), 0);
-    const { balance } = await this.balance(user, workspaceId, to);
+    const { balance } = await this.balance(user, { workspaceId, asOf: to });
 
     const cards = methods
       .filter((method) =>
@@ -238,9 +241,9 @@ export class DashboardController {
   @Get("next-card-payment-balance")
   async nextCardPaymentBalance(
     @AuthUser() user: { id: string },
-    @Query("workspaceId") workspaceId: string,
-    @Query("asOf") asOf: string,
+    @Query() query: DashboardBalanceQueryDto,
   ) {
+    const { workspaceId, asOf } = query;
     await this.access.assertEditor(user.id, workspaceId);
     const cards = await this.paymentMethods.findBy({
       workspaceId,
@@ -248,17 +251,16 @@ export class DashboardController {
     });
     const paymentDate = await this.nextCreditCardPaymentDate(cards, asOf);
     if (!paymentDate) return null;
-    const { balance } = await this.balance(user, workspaceId, paymentDate);
+    const { balance } = await this.balance(user, { workspaceId, asOf: paymentDate });
     return { paymentDate, balance };
   }
 
   @Get("category-report")
   async categoryReport(
     @AuthUser() user: { id: string },
-    @Query("workspaceId") workspaceId: string,
-    @Query("from") from: string,
-    @Query("to") to: string,
+    @Query() query: DashboardDateRangeQueryDto,
   ) {
+    const { workspaceId, from, to } = query;
     await this.access.assertEditor(user.id, workspaceId);
     const rows = await this.transactions.find({
       where: {
