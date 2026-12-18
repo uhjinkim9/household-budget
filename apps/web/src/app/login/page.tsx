@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +47,12 @@ export default function LoginPage() {
         <Button type="button" block className={s.oidc} onClick={login}>
           로그인
         </Button>
+        <div className={s.demo}>
+          <Link href="/demo" className={s.demoLink}>
+            데모 체험하기
+          </Link>
+          <span className={s.demoHint}>로그인 없이 먼저 둘러볼 수 있어요</span>
+        </div>
       </div>
     </AuthShell>
   );
