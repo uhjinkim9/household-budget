@@ -106,98 +106,100 @@ export function CategoryPace({
           )}
           <span className={s.toggleLabel}>
             {expanded ? "접기" : "펼치기"}
-            <i aria-hidden="true">⌄</i>
+            <span className={s.chevron} aria-hidden="true" />
           </span>
         </span>
       </button>
 
-      <div id={contentId} className={s.content} hidden={!expanded}>
-        <div className={s.totalRow} data-status={total.status}>
-          <div>
-            <span>
-              {pace.inProgress ? `${pace.current.label} 누적` : `${pace.current.label} 지출`}
-            </span>
-            <strong>{formatMoney(total.current)}</strong>
-          </div>
-          <div className={s.totalMeta}>
-            <span className={s.badge} data-status={total.status}>
-              {PACE_STATUS_LABEL[total.status]}
-            </span>
-            <small>
-              <b>{formatSignedWon(total.delta)}</b> {formatRate(total.rate)}
-            </small>
-            <small className={s.previousTotal}>
-              {pace.previous.label} {formatMoney(total.previous)}
-            </small>
-          </div>
-        </div>
-
-        {report.hasData ? (
-          <>
-            <div className={s.listMeta}>
-              <small className={s.legend}>
-                <i className={s.previousSwatch} /> 회색 막대 ={" "}
-                {pace.inProgress ? "지난달 같은 기간" : "전월 전체"}
+      <div id={contentId} className={s.content} data-expanded={expanded} inert={!expanded}>
+        <div className={s.contentBody}>
+          <div className={s.totalRow} data-status={total.status}>
+            <div>
+              <span>
+                {pace.inProgress ? `${pace.current.label} 누적` : `${pace.current.label} 지출`}
+              </span>
+              <strong>{formatMoney(total.current)}</strong>
+            </div>
+            <div className={s.totalMeta}>
+              <span className={s.badge} data-status={total.status}>
+                {PACE_STATUS_LABEL[total.status]}
+              </span>
+              <small>
+                <b>{formatSignedWon(total.delta)}</b> {formatRate(total.rate)}
+              </small>
+              <small className={s.previousTotal}>
+                {pace.previous.label} {formatMoney(total.previous)}
               </small>
             </div>
-            <ul className={s.list}>
-              {report.rows.map((row) => (
-                <li key={row.category}>
-                  <button
-                    type="button"
-                    className={selectedCategory === row.category ? s.selected : undefined}
-                    aria-pressed={selectedCategory === row.category}
-                    onClick={() => onSelectCategory(row.category)}
-                  >
-                    <i
-                      className={s.dot}
-                      style={{ background: colors[row.category] ?? "#b6c1ba" }}
-                    />
-                    <div className={s.body}>
-                      <div className={s.head}>
-                        <b>{row.category || "미분류"}</b>
-                        <span className={s.badge} data-status={row.status}>
-                          {PACE_STATUS_LABEL[row.status]}
-                        </span>
-                      </div>
-                      <div className={s.track} aria-hidden>
-                        <i
-                          className={s.previousBar}
-                          style={{ width: `${(row.previous / scale) * 100}%` }}
-                        />
-                        <i
-                          className={s.currentBar}
-                          style={{
-                            width: `${(row.current / scale) * 100}%`,
-                            background: colors[row.category] ?? "#b6c1ba",
-                          }}
-                        />
-                      </div>
-                      <small className={s.amounts}>
-                        {currentName} {formatMoney(row.current)} · {previousName}{" "}
-                        {formatMoney(row.previous)}
-                      </small>
-                    </div>
-                    <div className={s.delta}>
-                      <strong>{formatSignedWon(row.delta)}</strong>
-                      <small>{formatRate(row.rate)}</small>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className={s.empty}>
-            두 기간 모두 지출이 없어 비교할 내용이 없어요.
-          </p>
-        )}
+          </div>
 
-        <p className={s.note}>
-          {pace.inProgress
-            ? "이번 달은 오늘까지 쓴 금액으로 비교해요. 남은 기간에 예정된 정기 지출은 아직 더하지 않았어요."
-            : "선택한 달 전체를 전월 전체와 비교했어요."}
-        </p>
+          {report.hasData ? (
+            <>
+              <div className={s.listMeta}>
+                <small className={s.legend}>
+                  <i className={s.previousSwatch} /> 회색 막대 ={" "}
+                  {pace.inProgress ? "지난달 같은 기간" : "전월 전체"}
+                </small>
+              </div>
+              <ul className={s.list}>
+                {report.rows.map((row) => (
+                  <li key={row.category}>
+                    <button
+                      type="button"
+                      className={selectedCategory === row.category ? s.selected : undefined}
+                      aria-pressed={selectedCategory === row.category}
+                      onClick={() => onSelectCategory(row.category)}
+                    >
+                      <i
+                        className={s.dot}
+                        style={{ background: colors[row.category] ?? "#b6c1ba" }}
+                      />
+                      <div className={s.body}>
+                        <div className={s.head}>
+                          <b>{row.category || "미분류"}</b>
+                          <span className={s.badge} data-status={row.status}>
+                            {PACE_STATUS_LABEL[row.status]}
+                          </span>
+                        </div>
+                        <div className={s.track} aria-hidden>
+                          <i
+                            className={s.previousBar}
+                            style={{ width: `${(row.previous / scale) * 100}%` }}
+                          />
+                          <i
+                            className={s.currentBar}
+                            style={{
+                              width: `${(row.current / scale) * 100}%`,
+                              background: colors[row.category] ?? "#b6c1ba",
+                            }}
+                          />
+                        </div>
+                        <small className={s.amounts}>
+                          {currentName} {formatMoney(row.current)} · {previousName}{" "}
+                          {formatMoney(row.previous)}
+                        </small>
+                      </div>
+                      <div className={s.delta}>
+                        <strong>{formatSignedWon(row.delta)}</strong>
+                        <small>{formatRate(row.rate)}</small>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className={s.empty}>
+              두 기간 모두 지출이 없어 비교할 내용이 없어요.
+            </p>
+          )}
+
+          <p className={s.note}>
+            {pace.inProgress
+              ? "이번 달은 오늘까지 쓴 금액으로 비교해요. 남은 기간에 예정된 정기 지출은 아직 더하지 않았어요."
+              : "선택한 달 전체를 전월 전체와 비교했어요."}
+          </p>
+        </div>
       </div>
     </section>
   );

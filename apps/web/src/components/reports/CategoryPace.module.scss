@@ -13,9 +13,8 @@
   justify-content: space-between;
   gap: 16px;
   margin: 0;
-  padding: 0 0 16px;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid $line;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -27,11 +26,6 @@
   border-radius: 8px;
   outline: 2px solid rgba($green, 0.45);
   outline-offset: 4px;
-}
-
-.toggle[aria-expanded="false"] {
-  padding-bottom: 0;
-  border-bottom: 0;
 }
 
 .heading {
@@ -108,19 +102,40 @@
   white-space: nowrap;
 }
 
-.toggleLabel i {
-  font-style: normal;
-  font-size: 20px;
-  line-height: 1;
-  transition: transform 0.18s ease;
+.chevron {
+  flex: 0 0 8px;
+  height: 5px;
+  background: currentColor;
+  clip-path: polygon(0 0, 50% 65%, 100% 0, 100% 35%, 50% 100%, 0 35%);
+  transition: transform 240ms ease;
 }
 
-.toggle[aria-expanded="true"] .toggleLabel i {
+.toggle[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }
 
-.content[hidden] {
-  display: none;
+.content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms ease, opacity 180ms ease;
+}
+
+.content[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.contentBody {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .content {
+    transition: none;
+  }
 }
 
 .legend {
