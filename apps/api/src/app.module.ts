@@ -21,6 +21,7 @@ import { HealthController } from "./health.controller";
 import { DailyNoteModule } from "./daily-notes/daily-note.module";
 import { NotificationModule } from "./notifications/notification.module";
 import { MonitoringModule } from "./monitoring/monitoring.module";
+import { MetricsModule } from "./metrics/metrics.module";
 import { FeedbackModule } from "./feedback/feedback.module";
 import { CreateMercuryUsageActivity1796688000000 } from "./database/migrations/1796688000000-CreateMercuryUsageActivity";
 import { IndexMercuryUsage1796688000001 } from "./database/migrations/1796688000001-IndexMercuryUsage";
@@ -96,6 +97,7 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
     DailyNoteModule,
     NotificationModule,
     MonitoringModule,
+    MetricsModule,
     FeedbackModule,
   ],
 })
