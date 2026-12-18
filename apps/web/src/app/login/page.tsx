@@ -39,6 +39,12 @@ export default function LoginPage() {
           <a href={API_BASE + "/auth/oidc/register"}>
             Mercury Lab 통합 회원가입
           </a>
+          <div className={s.demo}>
+            <Link href="/demo" className={s.demoLink}>
+              데모 체험하기
+            </Link>
+            <span className={s.demoHint}>로그인 없이 먼저 둘러볼 수 있어요</span>
+          </div>
         </>
       }
     >
@@ -47,12 +53,6 @@ export default function LoginPage() {
         <Button type="button" block className={s.oidc} onClick={login}>
           로그인
         </Button>
-        <div className={s.demo}>
-          <Link href="/demo" className={s.demoLink}>
-            데모 체험하기
-          </Link>
-          <span className={s.demoHint}>로그인 없이 먼저 둘러볼 수 있어요</span>
-        </div>
       </div>
     </AuthShell>
   );

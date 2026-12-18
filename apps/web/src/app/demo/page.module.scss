@@ -348,11 +348,17 @@
   gap: 8px;
   > div:first-child {
     display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
     gap: 8px;
   }
   b {
     font-size: 14px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   span {
     color: $muted;
@@ -539,7 +545,6 @@
     height: 36px;
   }
   .cardInfo > div:first-child {
-    flex-wrap: wrap;
     gap: 2px 8px;
   }
 }

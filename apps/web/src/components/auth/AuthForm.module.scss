@@ -49,12 +49,14 @@
   display: grid;
   justify-items: center;
   gap: 6px;
+  margin-top: 24px;
 }
-.demoLink {
+.demo > .demoLink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 34px;
+  margin-left: 0;
   padding: 6px 16px;
   border: 1px solid $line;
   border-radius: 999px;
