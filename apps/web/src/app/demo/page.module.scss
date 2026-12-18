@@ -1,0 +1,545 @@
+@use "../../styles/tokens" as *;
+
+.page {
+  min-height: 100vh;
+  background: $canvas;
+}
+
+.loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: $muted;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid $line;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+}
+
+.topbarInner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px clamp(16px, 4vw, 40px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: $ink;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  i {
+    font-style: normal;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #f1bf65;
+    color: #173d2d;
+    display: grid;
+    place-items: center;
+  }
+  em {
+    font-style: normal;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: $mint;
+    color: $green;
+    font-size: 11px;
+    font-weight: 700;
+  }
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.largeToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: #fff;
+  color: $ink;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: 0.18s ease;
+  &:hover {
+    border-color: #b9cbbf;
+    background: #f7faf8;
+  }
+}
+
+.switch {
+  position: relative;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #cfd8d2;
+  transition: background 0.18s ease;
+  i {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(24, 34, 29, 0.2);
+    transition: transform 0.18s ease;
+  }
+}
+
+.largeToggle[aria-checked="true"] .switch {
+  background: $green;
+  i {
+    transform: translateX(14px);
+  }
+}
+
+.loginLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: $radius-sm;
+  color: $green;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  &:hover {
+    background: $mint;
+  }
+}
+
+.banner {
+  border-bottom: 1px solid #c8e2d3;
+  background: $mint;
+}
+
+.bannerInner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px clamp(16px, 4vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  p {
+    margin: 0;
+    color: #234f3a;
+    font-size: 13px;
+  }
+  b {
+    font-weight: 800;
+  }
+}
+
+.startLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: $radius-sm;
+  background: $green;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 4vw, 40px) 64px;
+}
+
+.heading {
+  margin-bottom: 18px;
+  p {
+    margin: 0 0 5px;
+    color: $muted;
+    font-size: 13px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    letter-spacing: -0.5px;
+  }
+  span {
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.tips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  li {
+    @include card;
+    display: grid;
+    gap: 4px;
+    padding: 13px 15px;
+    min-width: 0;
+  }
+  b {
+    color: $ink;
+    font-size: 13px;
+  }
+  span {
+    color: $muted;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.summaryCard {
+  @include card;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 20px;
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: $muted;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  i {
+    flex: 0 0 9px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+  strong {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    overflow-wrap: anywhere;
+  }
+  small {
+    color: $muted;
+    font-size: 12px;
+  }
+}
+
+.dotBudget {
+  background: $green;
+}
+.dotSpent {
+  background: $orange;
+}
+.dotFixed {
+  background: #5571a7;
+}
+.dotVariable {
+  background: #d6a32f;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 30px 0 14px;
+  h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+  }
+  p,
+  > span {
+    margin: 0;
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+  align-items: start;
+  > aside {
+    display: grid;
+    align-content: start;
+    gap: 15px;
+  }
+}
+
+.sidePanel {
+  @include card;
+  padding: 22px;
+  h2 {
+    margin: 0 0 5px;
+    font-size: 17px;
+  }
+  header p {
+    margin: 0;
+    color: $muted;
+    font-size: 13px;
+  }
+}
+
+.cardList {
+  display: grid;
+  margin-top: 12px;
+}
+
+.cardRow {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px 0;
+  border-bottom: 1px solid $line;
+  &:last-child {
+    border-bottom: 0;
+  }
+  > strong {
+    color: $green;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+
+.cardIcon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: $mint;
+  color: $green;
+  display: grid;
+  place-items: center;
+}
+
+.cardInfo {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  b {
+    font-size: 14px;
+  }
+  span {
+    color: $muted;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  small {
+    color: $muted;
+    font-size: 12px;
+  }
+  em {
+    color: $ink;
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 700;
+  }
+}
+
+.track {
+  height: 6px;
+  border-radius: 20px;
+  background: #edf0ed;
+  overflow: hidden;
+  i {
+    display: block;
+    height: 100%;
+    max-width: 100%;
+    border-radius: 20px;
+    background: $green;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #1f2d26;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(11, 20, 15, 0.25);
+  transform: translateX(-50%);
+}
+
+:global(html[data-large-text]) {
+  .heading h1 {
+    font-size: 32px;
+  }
+  .heading span {
+    font-size: 16px;
+  }
+  .tips b {
+    font-size: 17px;
+  }
+  .tips span {
+    font-size: 15px;
+  }
+  .summaryCard strong {
+    font-size: 27px;
+  }
+  .sectionTitle h2,
+  .sidePanel h2 {
+    font-size: 24px;
+  }
+  .cardInfo b {
+    font-size: 17px;
+  }
+  .cardInfo em {
+    font-size: 17px;
+  }
+  .cardRow > strong {
+    font-size: 18px;
+  }
+  .largeToggle {
+    min-height: 44px;
+  }
+  .loginLink,
+  .startLink {
+    font-size: 16px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .brand em {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 1150px) {
+  .content {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1050px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .tips {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 850px) {
+  .topbarInner {
+    padding: 10px 16px;
+  }
+  .inner {
+    padding: 22px 16px 48px;
+  }
+  .heading h1 {
+    font-size: 21px;
+  }
+  .sectionTitle {
+    & > span {
+      display: none;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    p {
+      font-size: 12px;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .summary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .summaryCard {
+    gap: 6px;
+    padding: 14px 16px;
+    strong {
+      font-size: 18px;
+    }
+  }
+  .sidePanel {
+    padding: 20px 18px;
+  }
+  .brand {
+    gap: 8px;
+    font-size: 15px;
+    i {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+    }
+    em {
+      display: none;
+    }
+  }
+  .largeToggle {
+    gap: 6px;
+    padding: 5px 10px 5px 7px;
+    font-size: 12px;
+  }
+  .loginLink {
+    padding: 6px 8px;
+  }
+  .bannerInner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .startLink {
+    min-height: 38px;
+  }
+  .cardRow {
+    gap: 11px;
+    padding: 15px 0;
+  }
+  .cardIcon {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .cardInfo > div:first-child {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+}

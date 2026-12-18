@@ -43,6 +43,7 @@ export function BudgetCalendar({
   notes,
   onCreateNote,
   onSelectNote,
+  disableRemoteHolidays = false,
 }: {
   items: Transaction[];
   view: CalendarView;
@@ -57,17 +58,24 @@ export function BudgetCalendar({
   notes: DailyNote[];
   onCreateNote: (date: string) => void;
   onSelectNote: (note: DailyNote) => void;
+  /** 공휴일 API를 호출하지 않고 체험용으로만 쓸 때 true (데모 화면) */
+  disableRemoteHolidays?: boolean;
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
   const queryClient = useQueryClient();
   const fetchHolidays = useCallback(
-    (year: number) => queryClient.fetchQuery(holidayQuery(year)),
-    [queryClient],
+    (year: number) =>
+      disableRemoteHolidays
+        ? Promise.resolve([])
+        : queryClient.fetchQuery(holidayQuery(year)),
+    [queryClient, disableRemoteHolidays],
   );
-  const hasRollover = items.some((item) =>
-    item.type === "FIXED" && item.recurrenceRule === "MONTHLY" && item.rollToBusinessDay,
-  );
+  const hasRollover =
+    !disableRemoteHolidays &&
+    items.some((item) =>
+      item.type === "FIXED" && item.recurrenceRule === "MONTHLY" && item.rollToBusinessDay,
+    );
   const holidayQueries = useQueries({
     queries: hasRollover ? [-1, 0, 1, 2].map((offset) => holidayQuery(calendarYear + offset)) : [],
   });

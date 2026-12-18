@@ -57,6 +57,7 @@ export function TransactionModal({
   onDelete,
   readOnly = false,
   initialCopyMode = false,
+  localOnly = false,
 }: {
   workspaceId: string;
   type: TransactionType | null;
@@ -72,6 +73,8 @@ export function TransactionModal({
   onDelete?: (scope?: RecurrenceDeleteScope) => Promise<void>;
   readOnly?: boolean;
   initialCopyMode?: boolean;
+  /** 서버 조회 없이 화면 안에서만 동작할 때 true (데모 화면) */
+  localOnly?: boolean;
 }) {
   const activeType = transaction?.type ?? type;
   const focusTitleOnDesktop = useCallback((input: HTMLInputElement | null) => {
@@ -99,6 +102,7 @@ export function TransactionModal({
     queryKey: ["next-business-day", selectedDate],
     queryFn: () => api.nextBusinessDay(selectedDate),
     enabled:
+      !localOnly &&
       activeType === "FIXED" &&
       rollToBusinessDay &&
       /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(selectedDate),
@@ -142,6 +146,7 @@ export function TransactionModal({
     queryKey: ["savings", workspaceId],
     queryFn: () => savingsApi.list(workspaceId),
     enabled: Boolean(
+      !localOnly &&
       workspaceId &&
       activeType &&
       activeType !== "BALANCE" &&
