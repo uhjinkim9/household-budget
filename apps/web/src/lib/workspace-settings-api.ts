@@ -43,6 +43,8 @@ export interface DiscordWebhookSetting {
 }
 export const workspaceSettingsApi = {
   get: (id: string) => request<WorkspaceSettings>(`/workspaces/${id}/settings`),
+  members: (id: string) =>
+    request<WorkspaceMember[]>(`/workspaces/${id}/members`),
   transferOwnership: (workspaceId: string, memberId: string) =>
     request(
       `/workspaces/${workspaceId}/members/${memberId}/transfer-ownership`,

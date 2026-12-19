@@ -104,7 +104,7 @@ export class SavingsController {
   }
 
   private async save(userId: string, workspaceId: string, dto: SavingsPlanDto, id?: string) {
-    await this.access.assertOwner(userId, workspaceId);
+    await this.access.assertEditor(userId, workspaceId);
     if (Number(dto.startDate.slice(0, 4)) + dto.termYears > 9999)
       throw new BadRequestException("만기일이 지원 범위를 벗어납니다.");
     return this.db.transaction(async (manager) => {
@@ -125,7 +125,7 @@ export class SavingsController {
   @Delete(":id")
   async remove(@AuthUser() user: { id: string }, @Param("id", ParseUUIDPipe) id: string,
     @Query("workspaceId", ParseUUIDPipe) workspaceId: string) {
-    await this.access.assertOwner(user.id, workspaceId);
+    await this.access.assertEditor(user.id, workspaceId);
     try {
       const rows = await this.db.query(
         `WITH removed AS (DELETE FROM savings_plans WHERE workspace_id=$1 AND id=$2 RETURNING id)

@@ -10,6 +10,8 @@
     "test:dashboard-summary": "npm run build && node --test test/dashboard-summary.test.cjs",
     "test:dashboard-validation": "npm run build && node --test test/dashboard-query-validation.test.cjs",
     "test:metrics": "npm run build && node --test test/api-metrics.test.cjs",
+    "test:permissions": "npm run build && node --test test/workspace-permissions.test.cjs",
+    "test:loans": "npm run build && node --test test/loans.test.cjs",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert"
   },

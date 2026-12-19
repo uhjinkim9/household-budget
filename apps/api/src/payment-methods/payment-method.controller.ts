@@ -60,7 +60,7 @@ export class PaymentMethodController {
     @AuthUser() user: { id: string },
     @Body() d: PaymentMethodDto,
   ) {
-    await this.access.assertOwner(user.id, d.workspaceId);
+    await this.access.assertEditor(user.id, d.workspaceId);
     return this.saveActivity(this.r.create({ ...this.normalize(d), rollToBusinessDay: d.rollToBusinessDay ?? true }), user.id);
   }
   @Patch(":id") async update(
@@ -68,7 +68,7 @@ export class PaymentMethodController {
     @Param("id") id: string,
     @Body() d: PaymentMethodDto,
   ) {
-    await this.access.assertOwner(user.id, d.workspaceId);
+    await this.access.assertEditor(user.id, d.workspaceId);
     const item = await this.r.findOneBy({ id, workspaceId: d.workspaceId });
     if (!item) throw new NotFoundException();
     Object.assign(item, this.normalize(d));
@@ -87,7 +87,7 @@ export class PaymentMethodController {
     @Param("id") id: string,
     @Query("workspaceId") workspaceId: string,
   ) {
-    await this.access.assertOwner(user.id, workspaceId);
+    await this.access.assertEditor(user.id, workspaceId);
     const item = await this.r.findOneBy({ id, workspaceId });
     if (!item) throw new NotFoundException();
     await this.r.remove(item);

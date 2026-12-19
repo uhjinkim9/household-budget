@@ -160,7 +160,7 @@ export class LoansController {
         dto: LoanDto,
         id?: string,
     ) {
-        await this.access.assertOwner(user, workspace);
+        await this.access.assertEditor(user, workspace);
         if (
             (dto.maturityDate && dto.startDate && dto.startDate > dto.maturityDate) ||
             (dto.graceEndDate &&
@@ -211,7 +211,7 @@ export class LoansController {
         @Param("id", ParseUUIDPipe) id: string,
         @Body() dto: PaymentDto,
     ) {
-        await this.access.assertOwner(user.id, workspace);
+        await this.access.assertEditor(user.id, workspace);
         const {principal, interest, expense, version} = dto;
         const total = principal + interest;
         if (!total || (expense && total > limit))
@@ -254,7 +254,7 @@ export class LoansController {
         @Query("workspaceId", ParseUUIDPipe) workspace: string,
         @Param("id", ParseUUIDPipe) id: string,
     ) {
-        await this.access.assertOwner(user.id, workspace);
+        await this.access.assertEditor(user.id, workspace);
         return this.db.transaction(async (m) => {
             const [row] = await m.query(
                 "WITH removed AS (DELETE FROM loans WHERE workspace_id=$1 AND id=$2 RETURNING id) SELECT * FROM removed",

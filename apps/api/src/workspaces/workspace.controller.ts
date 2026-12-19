@@ -79,6 +79,12 @@ export class WorkspaceController {
   ) {
     return this.s.settings(u.id, id);
   }
+  @Get(":id/members") members(
+    @AuthUser() u: { id: string },
+    @Param("id") id: string,
+  ) {
+    return this.s.listMembers(u.id, id);
+  }
   @Get(":id/categories") categories(
     @AuthUser() u: { id: string },
     @Param("id") id: string,
