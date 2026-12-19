@@ -30,6 +30,7 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
       queryFn: api.getOrCreateWorkspace,
     }),
     workspaceId = workspace?.id ?? "";
+  const canEdit = Boolean(workspace && workspace.role !== "VIEWER");
   const { data: allItems = [], isLoading } = useQuery({
     queryKey: ["payment-methods", workspaceId],
     queryFn: () => api.paymentMethods(workspaceId),
@@ -44,11 +45,13 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
     });
   }
   async function save(value: PaymentMethodPayload) {
+    if (!canEdit) return;
     if (selected) await paymentMethodApi.update(selected.id, value);
     else await paymentMethodApi.create(value);
     await refresh();
   }
   async function remove(item: PaymentMethod) {
+    if (!canEdit) return;
     if (!confirm(`${item.name} 항목을 삭제할까요?`)) return;
     try {
       await paymentMethodApi.remove(item.id, workspaceId);
@@ -58,10 +61,12 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
     }
   }
   function create() {
+    if (!canEdit) return;
     setSelected(null);
     setOpen(true);
   }
   function edit(item: PaymentMethod) {
+    if (!canEdit) return;
     setSelected(item);
     setOpen(true);
   }
@@ -77,9 +82,14 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
               {workspace?.name}에서 사용하는 {title} 결제수단을 관리하세요.
             </span>
           </div>
-          <Button onClick={create}>＋ {title} 추가</Button>
+          {canEdit && <Button onClick={create}>＋ {title} 추가</Button>}
         </header>
         {error && <p className={s.error}>{error}</p>}
+        {!canEdit && !workspaceLoading && (
+          <p className={s.notice}>
+            조회 권한만 있어 결제수단은 볼 수만 있고 추가·수정·삭제는 할 수 없어요.
+          </p>
+        )}
         {workspaceLoading || isLoading ? (
           <div className={s.empty}>결제수단을 불러오고 있어요…</div>
         ) : items.length === 0 ? (
@@ -87,7 +97,7 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
             <i>▣</i>
             <b>등록된 {title} 항목이 없습니다.</b>
             <p>자주 사용하는 결제수단을 추가해보세요.</p>
-            <Button onClick={create}>첫 {title} 추가</Button>
+            {canEdit && <Button onClick={create}>첫 {title} 추가</Button>}
           </div>
         ) : (
           <section className={s.grid}>
@@ -114,27 +124,29 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
                 </div>
                 <div className={s.cardHead}>
                   <span>{labels[item.type]}</span>
-                  <div className={s.actions}>
-                    <button
-                      type="button"
-                      className={s.edit}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        edit(item);
-                      }}
-                    >
-                      수정
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        remove(item);
-                      }}
-                    >
-                      삭제
-                    </button>
-                  </div>
+                  {canEdit && (
+                    <div className={s.actions}>
+                      <button
+                        type="button"
+                        className={s.edit}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          edit(item);
+                        }}
+                      >
+                        수정
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          remove(item);
+                        }}
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <h2>{item.name}</h2>
                 {item.type === "CASH" ? (
@@ -174,7 +186,7 @@ export function PaymentMethodsScreen({ group }: { group?: "cards" | "cash" }) {
         )}
         <PaymentMethodModal
           key={selected?.id ?? "new"}
-          open={open}
+          open={open && canEdit}
           group={group}
           item={selected}
           workspaceId={workspaceId}

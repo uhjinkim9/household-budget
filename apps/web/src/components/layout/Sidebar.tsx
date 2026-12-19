@@ -20,7 +20,7 @@ export function Sidebar() {
   const management = [
     { href: "/savings", label: "저축 관리", icon: "savings" },
     { href: "/loans", label: "대출 관리", icon: "loans" },
-    { href: "/payment-methods", label: "카드·현금 관리", icon: "card", ownerOnly: true },
+    { href: "/payment-methods", label: "카드·현금 관리", icon: "card" },
   ] as const;
   const matches = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const isManagementActive = (href: string) => matches(href) ||
@@ -159,7 +159,7 @@ export function Sidebar() {
             </button>
           </>
         )}
-        {active?.role === "OWNER" && (
+        {active && active.role !== "VIEWER" && (
           <>
             <Link href="/payment-methods"
               className={`${s.desktopOnly} ${isManagementActive("/payment-methods") ? s.active : ""}`}
@@ -188,16 +188,14 @@ export function Sidebar() {
             <h2 id="management-title">자산 · 결제수단 관리</h2>
             <button type="button" aria-label="닫기" onClick={() => sheet.current?.close()}>×</button>
           </header>
-          {active && active.role !== "VIEWER" && management.map((item) =>
-            "ownerOnly" in item && active.role !== "OWNER" ? null : (
-              <Link key={item.href} href={item.href} onClick={() => sheet.current?.close()}
-                aria-current={isManagementActive(item.href) ? "page" : undefined}>
-                <NavIcon name={item.icon} />
-                {item.label}
-                <span aria-hidden="true">›</span>
-              </Link>
-            )
-          )}
+          {active && active.role !== "VIEWER" && management.map((item) => (
+            <Link key={item.href} href={item.href} onClick={() => sheet.current?.close()}
+              aria-current={isManagementActive(item.href) ? "page" : undefined}>
+              <NavIcon name={item.icon} />
+              {item.label}
+              <span aria-hidden="true">›</span>
+            </Link>
+          ))}
         </div>
       </dialog>
       <div className={s.bottom}>

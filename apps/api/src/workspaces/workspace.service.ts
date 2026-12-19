@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -116,10 +117,26 @@ export class WorkspaceService {
     await this.assertOwner(userId, id);
     const workspace = await this.w.findOneBy({ id });
     if (!workspace) throw new NotFoundException();
-    const members = await this.m
+    const members = await this.listMemberRows(id);
+    const categories = await this.c.find({
+      where: { workspaceId: id },
+      order: { sortOrder: "ASC", createdAt: "ASC" },
+    });
+    return { workspace, members, categories };
+  }
+  async listMembers(userId: string, workspaceId: string) {
+    const access = await this.m.findOneBy({ userId, workspaceId });
+    if (!access || access.role === WorkspaceRole.VIEWER)
+      throw new ForbiddenException(
+        "가계 구성원 목록은 가계 관리자와 편집 권한이 있는 구성원만 볼 수 있습니다.",
+      );
+    return this.listMemberRows(workspaceId);
+  }
+  private listMemberRows(workspaceId: string) {
+    return this.m
       .createQueryBuilder("m")
       .innerJoin("users", "u", "u.id=m.user_id")
-      .where("m.workspace_id=:id", { id })
+      .where("m.workspace_id=:id", { id: workspaceId })
       .select([
         "m.id AS id",
         'm.user_id AS "userId"',
@@ -131,11 +148,6 @@ export class WorkspaceService {
       ])
       .orderBy("m.joined_at", "ASC")
       .getRawMany();
-    const categories = await this.c.find({
-      where: { workspaceId: id },
-      order: { sortOrder: "ASC", createdAt: "ASC" },
-    });
-    return { workspace, members, categories };
   }
   async listCategories(userId: string, workspaceId: string) {
     await this.assertMember(userId, workspaceId);

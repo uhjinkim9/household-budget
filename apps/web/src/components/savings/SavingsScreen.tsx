@@ -26,19 +26,18 @@ export function SavingsScreen() {
   const [error, setError] = useState("");
   const workspace = useQuery({ queryKey: ["active-workspace"], queryFn: api.getOrCreateWorkspace });
   const workspaceId = workspace.data?.id ?? "";
-  const owner = workspace.data?.role === "OWNER";
-  const allowed = Boolean(workspaceId && workspace.data?.role !== "VIEWER");
+  const canEdit = Boolean(workspaceId && workspace.data?.role !== "VIEWER");
   const plans = useQuery({
     queryKey: ["savings", workspaceId],
     queryFn: () => savingsApi.list(workspaceId),
-    enabled: allowed,
+    enabled: canEdit,
     staleTime: 0,
   });
   const edit = editing === "new" ? null : editing;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!owner || busy) return;
+    if (!canEdit || busy) return;
     const data = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
@@ -62,7 +61,7 @@ export function SavingsScreen() {
   }
 
   async function remove() {
-    if (!deleting || !owner || busy) return;
+    if (!deleting || !canEdit || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -87,13 +86,13 @@ export function SavingsScreen() {
             <span>적금별 납입 계획과 지금까지 납입한 금액을 확인하세요.</span>
           </div>
           <div className={s.actions}>
-            {owner && <Button onClick={() => { setError(""); setEditing("new"); }}>＋ 저축 추가</Button>}
+            {canEdit && <Button onClick={() => { setError(""); setEditing("new"); }}>＋ 저축 추가</Button>}
           </div>
         </header>
         {error && !editing && <p role="alert" className={s.error}>{error}</p>}
         {workspace.isError || plans.isError ? <p role="alert">저축 목록을 불러오지 못했어요.</p>
-          : workspace.isPending || (allowed && plans.isPending) ? <p role="status">저축을 불러오고 있어요…</p>
-          : !allowed ? <p>저축 내역은 가계 소유자와 편집 권한이 있는 구성원이 볼 수 있어요.</p>
+          : workspace.isPending || (canEdit && plans.isPending) ? <p role="status">저축을 불러오고 있어요…</p>
+          : !canEdit ? <p>저축 내역은 가계 소유자와 편집 권한이 있는 구성원이 볼 수 있어요.</p>
           : !plans.data?.length ? <p>등록된 저축이 없어요.</p>
           : (
             <div className={s.grid}>
@@ -102,7 +101,7 @@ export function SavingsScreen() {
                   <div className={s.icon} aria-hidden="true">₩</div>
                   <div className={s.cardHead}>
                     <span>{plan.bank}</span>
-                    {owner && (
+                    {canEdit && (
                       <div className={s.cardActions}>
                         <button type="button" className={s.edit} aria-label={`${plan.name} 수정`}
                           onClick={() => { setError(""); setEditing(plan); }}>수정</button>
@@ -128,7 +127,7 @@ export function SavingsScreen() {
             </div>
           )}
       </main>
-      <Modal open={Boolean(editing) && owner} compact title={edit ? "저축 편집" : "저축 추가"}
+      <Modal open={Boolean(editing) && canEdit} compact title={edit ? "저축 편집" : "저축 추가"}
         onClose={() => { if (!busy) setEditing(null); }}>
         <form className={s.form} key={edit?.id ?? "new"} onSubmit={save}>
           <FormField label="저축 이름"><Input name="name" required maxLength={100} defaultValue={edit?.name} /></FormField>

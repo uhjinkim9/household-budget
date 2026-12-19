@@ -32,12 +32,11 @@ export function LoansScreen() {
         queryFn: api.getOrCreateWorkspace,
     });
     const workspaceId = workspace.data?.id ?? "";
-    const owner = workspace.data?.role === "OWNER";
-    const allowed = Boolean(workspaceId && workspace.data?.role !== "VIEWER");
+    const canEdit = Boolean(workspaceId && workspace.data?.role !== "VIEWER");
     const plans = useQuery({
         queryKey: ["loans", workspaceId],
         queryFn: () => loansApi.list(workspaceId),
-        enabled: allowed,
+        enabled: canEdit,
         staleTime: 0,
     });
     const edit = editing === "new" ? null : editing;
@@ -47,7 +46,7 @@ export function LoansScreen() {
     const totals = summarize(plans.data ?? [], today);
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!owner || busy) return;
+        if (!canEdit || busy) return;
         const data = new FormData(event.currentTarget);
         setBusy(true);
         setError("");
@@ -121,7 +120,7 @@ export function LoansScreen() {
     }
 
     async function remove() {
-        if (!deleting || !owner || busy) return;
+        if (!deleting || !canEdit || busy) return;
         setBusy(true);
         setError("");
         try {
@@ -152,7 +151,7 @@ export function LoansScreen() {
                         </span>
                     </div>
                     <div className={s.actions}>
-                        {owner && (
+                        {canEdit && (
                             <Button
                                 onClick={() => {
                                     setError("");
@@ -174,9 +173,9 @@ export function LoansScreen() {
                 )}
                 {workspace.isError || plans.isError ? (
                     <p role="alert">대출 목록을 불러오지 못했어요.</p>
-                ) : workspace.isPending || (allowed && plans.isPending) ? (
+                ) : workspace.isPending || (canEdit && plans.isPending) ? (
                     <p role="status">대출을 불러오고 있어요…</p>
-                ) : !allowed ? (
+                ) : !canEdit ? (
                     <p>
                         대출 내역은 가계 소유자와 편집 권한이 있는 구성원이 볼
                         수 있어요.
@@ -234,7 +233,7 @@ export function LoansScreen() {
                                         </div>
                                         <div className={s.cardHead}>
                                             <span>{plan.bank}</span>
-                                            {owner && (
+                                            {canEdit && (
                                                 <div className={s.cardActions}>
                                                     <button
                                                         type="button"
@@ -378,7 +377,7 @@ export function LoansScreen() {
                                                 ))}
                                             </details>
                                         )}
-                                        {owner && plan.remainingBalance > 0 && (
+                                        {canEdit && plan.remainingBalance > 0 && (
                                             <Button
                                                 onClick={() => {
                                                     setError("");
@@ -396,7 +395,7 @@ export function LoansScreen() {
                 )}
             </main>
             <Modal
-                open={Boolean(editing) && owner}
+                open={Boolean(editing) && canEdit}
                 title={edit ? "대출 편집" : "대출 추가"}
                 onClose={() => {
                     if (!busy) setEditing(null);
@@ -566,7 +565,7 @@ export function LoansScreen() {
                 </form>
             </Modal>
             <Modal
-                open={!!paying && owner}
+                open={!!paying && canEdit}
                 compact
                 title="상환 기록"
                 onClose={() => {
