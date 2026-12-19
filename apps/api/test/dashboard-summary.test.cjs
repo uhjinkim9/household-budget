@@ -136,9 +136,7 @@ test("dashboard summary counts recurring fixed expenses once and excludes budget
 
   const summary = await controller.summary(
     { id: "user-1" },
-    "ws",
-    "2026-12-01",
-    "2026-12-31",
+    { workspaceId: "ws", from: "2026-12-01", to: "2026-12-31" },
   );
 
   assert.ok(Array.isArray(findOptions.where));
