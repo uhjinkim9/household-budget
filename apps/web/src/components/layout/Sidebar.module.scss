@@ -1,6 +1,7 @@
 @use "../../styles/tokens" as *;
 .sidebar {
   position: fixed;
+  overflow-y: auto;
   inset: 0 auto 0 0;
   width: 232px;
   background: #173d2d;
@@ -65,7 +66,7 @@
   border-radius: 10px;
   font-weight: 600;
 }
-.sidebar nav a > svg {
+.sidebar nav a > svg, .sidebar nav .more > svg {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
@@ -139,7 +140,74 @@
   color: #9db7a8;
   font-size: 15px;
 }
+.sidebar nav .more { display: none; }
+.sheet {
+  --bottom-gap: calc(84px + env(safe-area-inset-bottom));
+  --edge: max(12px, env(safe-area-inset-right));
+  --pointer: clamp(24px, calc(12.5vw - var(--edge) + 5px), 110px);
+  position: fixed;
+  inset: auto var(--edge) var(--bottom-gap) auto;
+  margin: 0;
+  width: min(280px, calc(100vw - var(--edge) - 12px));
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 1px solid $line;
+  border-radius: 20px;
+  background: #fff;
+  color: #173d2d;
+  box-shadow: 0 10px 36px rgba(12, 45, 30, .16);
+  transform-origin: calc(100% - var(--pointer)) bottom;
+
+  &::backdrop { background: rgba(10, 28, 20, .16); }
+  &::after {
+    content: "";
+    position: absolute;
+    right: calc(var(--pointer) - 7px);
+    bottom: -8px;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-right: 1px solid $line;
+    border-bottom: 1px solid $line;
+    border-bottom-right-radius: 3px;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+  > div {
+    max-height: calc(100dvh - var(--bottom-gap) - 16px - env(safe-area-inset-top));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: inherit;
+    padding: 8px 10px 12px;
+  }
+  header, a { display: flex; align-items: center; gap: 12px; }
+  header { justify-content: space-between; padding-left: 12px; margin-bottom: 4px; }
+  h2 { font-size: 16px; margin: 0; }
+  button { width: 44px; height: 44px; border: none; background: transparent; font-size: 24px; color: $muted; }
+  a { padding: 13px 12px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+  a[aria-current], a:focus-visible { background: $mint; color: $green; }
+  svg { width: 21px; height: 21px; color: $green; }
+  span { margin-left: auto; color: $muted; font-size: 20px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: openMenu .28s cubic-bezier(.32, .72, 0, 1);
+    &::backdrop { animation: fadeMenu .22s ease-out; }
+  }
+}
+@keyframes openMenu {
+  from { opacity: 0; transform: translateY(12px) scale(.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes fadeMenu {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @media (max-width: 850px) {
+  .sidebar nav .more { display: flex; align-items: center; border: 0; border-radius: 10px; background: transparent; }
   .sidebar {
     position: relative;
     z-index: 30;
@@ -174,7 +242,7 @@
   .bottom {
     display: none;
   }
-  .sidebar nav a {
+  .sidebar nav a, .sidebar nav .more {
     flex: 1 1 72px;
     min-width: 0;
     max-width: 96px;
@@ -212,7 +280,7 @@
   .mobileProfile[aria-current="page"] {
     box-shadow: inset 0 0 0 2px #f1bf65;
   }
-  .sidebar nav .membersLink {
+  .sidebar nav .desktopOnly, .sidebar nav .membersLink {
     display: none;
   }
   .sidebar nav a:hover,
@@ -220,7 +288,7 @@
     background: #e7f2eb;
     color: $green;
   }
-  .sidebar nav a > svg {
+  .sidebar nav a > svg, .sidebar nav .more > svg {
     width: 23px;
     height: 23px;
     stroke-width: 2.2;
@@ -253,7 +321,7 @@
     width: 34px;
     height: 34px;
   }
-  .sidebar nav a {
+  .sidebar nav a, .sidebar nav .more {
     font-size: 18px;
   }
 }

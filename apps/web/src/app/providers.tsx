@@ -8,7 +8,7 @@ import { watchPresence } from "@/lib/presence";
 import { request } from "@/lib/http";
 import { applyLargeText, readLargeText } from "@/lib/text-size";
 
-const appPage = /^\/(home|transactions|reports|savings|payment-methods|members|settings|onboarding\/workspace)(?:\/|$)/;
+const appPage = /^\/(home|transactions|reports|savings|loans|cards|cash|payment-methods|members|settings|onboarding\/workspace)(?:\/|$)/;
 
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();

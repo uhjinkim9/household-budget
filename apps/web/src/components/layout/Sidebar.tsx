@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "@/components/ui/Select";
 import { api, type Workspace } from "@/lib/api";
@@ -15,6 +15,23 @@ export function Sidebar() {
   const pathname = usePathname(),
     queryClient = useQueryClient(),
     [user, setUser] = useState<StoredUser>({ name: "사용자" });
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const management = [
+    { href: "/savings", label: "저축 관리", icon: "savings" },
+    { href: "/loans", label: "대출 관리", icon: "loans" },
+    { href: "/payment-methods", label: "카드·현금 관리", icon: "card", ownerOnly: true },
+  ] as const;
+  const matches = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const isManagementActive = (href: string) => matches(href) ||
+    (href === "/payment-methods" && (matches("/cards") || matches("/cash")));
+  const moreActive = management.some(({ href }) => isManagementActive(href));
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 851px)");
+    const close = () => sheet.current?.close();
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
   const { data: profile } = useQuery(currentProfileQuery);
   const displayName = (profile?.name ?? user.name).trim() || "사용자";
   const profileImageUrl = profile ? profile.profileImageUrl : user.profileImageUrl;
@@ -123,30 +140,32 @@ export function Sidebar() {
             <span className={s.mobileLabel}>리포트</span>
           </Link>
         )}
-        {active?.role !== "VIEWER" && (
-          <Link
-            href="/savings"
-            className={pathname.startsWith("/savings") ? s.active : ""}
-            aria-current={pathname.startsWith("/savings") ? "page" : undefined}
-          >
-            <NavIcon name="savings" />
-            <span className={s.desktopLabel}>저축 관리</span>
-            <span className={s.mobileLabel}>저축</span>
-          </Link>
+        {active && active.role !== "VIEWER" && (
+          <>
+            {management.slice(0, 2).map(({ href, label, icon }) => (
+              <Link key={href} href={href}
+                className={`${s.desktopOnly} ${matches(href) ? s.active : ""}`}
+                aria-current={matches(href) ? "page" : undefined}>
+                <NavIcon name={icon} />
+                <span>{label}</span>
+              </Link>
+            ))}
+            <button type="button" aria-haspopup="dialog" aria-expanded={moreOpen}
+              aria-current={moreActive ? "location" : undefined}
+              className={`${s.more} ${moreOpen || moreActive ? s.active : ""}`}
+              onClick={() => { sheet.current?.showModal(); setMoreOpen(true); }}>
+              <NavIcon name="more" />
+              <span className={s.mobileLabel}>더보기</span>
+            </button>
+          </>
         )}
         {active?.role === "OWNER" && (
           <>
-            <Link
-              href="/payment-methods"
-              className={pathname === "/payment-methods" ? s.active : ""}
-              title="카드·현금 관리"
-              aria-current={
-                pathname === "/payment-methods" ? "page" : undefined
-              }
-            >
+            <Link href="/payment-methods"
+              className={`${s.desktopOnly} ${isManagementActive("/payment-methods") ? s.active : ""}`}
+              aria-current={isManagementActive("/payment-methods") ? "page" : undefined}>
               <NavIcon name="card" />
-              <span className={s.desktopLabel}>카드·현금 관리</span>
-              <span className={s.mobileLabel}>카드·현금</span>
+              <span>카드·현금 관리</span>
             </Link>
             <Link
               href="/members"
@@ -161,6 +180,26 @@ export function Sidebar() {
           </>
         )}
       </nav>
+      <dialog ref={sheet} className={s.sheet} aria-labelledby="management-title"
+        onClose={() => setMoreOpen(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) sheet.current?.close(); }}>
+        <div>
+          <header>
+            <h2 id="management-title">자산 · 결제수단 관리</h2>
+            <button type="button" aria-label="닫기" onClick={() => sheet.current?.close()}>×</button>
+          </header>
+          {active && active.role !== "VIEWER" && management.map((item) =>
+            "ownerOnly" in item && active.role !== "OWNER" ? null : (
+              <Link key={item.href} href={item.href} onClick={() => sheet.current?.close()}
+                aria-current={isManagementActive(item.href) ? "page" : undefined}>
+                <NavIcon name={item.icon} />
+                {item.label}
+                <span aria-hidden="true">›</span>
+              </Link>
+            )
+          )}
+        </div>
+      </dialog>
       <div className={s.bottom}>
         <Link href="/settings" className={s.user}>
           {profileImageUrl ? (
@@ -191,7 +230,7 @@ function NavIcon({
   name,
 }: {
   name:
-    "home" | "receipt" | "chart" | "card" | "users" | "settings" | "savings";
+    "home" | "receipt" | "chart" | "card" | "users" | "settings" | "savings" | "loans" | "more";
 }) {
   const paths = {
     home: (
@@ -218,6 +257,8 @@ function NavIcon({
         <path d="M3 10h18M7 15h3" />
       </>
     ),
+    more: <path strokeWidth="4" d="M5 12h0.01M12 12h0.01M19 12h0.01" />,
+    loans: <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" />,
     savings: (
       <>
         <path d="m3 9 9-5 9 5M4 20h16M7 11v6m5-6v6m5-6v6" />
