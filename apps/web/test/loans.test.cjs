@@ -29,3 +29,13 @@ test("거치, 만기, 완납",()=>{
 test("무이자 원리금균등과 2월 말일",()=>{
   assert.equal(estimate({...loan,repaymentType:"EQUAL_PRINCIPAL_AND_INTEREST",interestRate:0},"2026-02-28").payment,109091);
 });
+
+test("만기일과 납입일이 없는 대출은 만기 상환액을 임의로 더하지 않는다", () => {
+  const open = {...loan, maturityDate: null, paymentDay: null};
+  const info = estimate(open, today);
+  assert.equal(info.days, null);
+  assert.equal(info.months, null);
+  assert.equal(info.payment, info.interest);
+  assert.equal(estimate({...open, monthlyPayment: 50000}, today).payment, 50000);
+  assert.equal(estimate({...loan, paymentDay: null}, today).payment, 103850);
+});

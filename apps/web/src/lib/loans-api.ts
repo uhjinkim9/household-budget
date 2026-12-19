@@ -18,8 +18,8 @@ export interface Loan {
     interestMethod: "SIMPLE" | "COMPOUND";
     repaymentType: keyof typeof methods;
     startDate: string | null;
-    maturityDate: string;
-    paymentDay: number;
+    maturityDate: string | null;
+    paymentDay: number | null;
     monthlyPayment: number | null;
     earlyRepaymentFeeRate: number | null;
     memo: string | null;

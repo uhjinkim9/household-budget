@@ -93,8 +93,8 @@ export function LoansScreen() {
                             "repaymentType",
                         ) as Loan["repaymentType"],
                         startDate: str("startDate") || null,
-                        maturityDate: str("maturityDate"),
-                        paymentDay: Number(str("paymentDay")),
+                        maturityDate: str("maturityDate") || null,
+                        paymentDay: str("paymentDay") ? Number(str("paymentDay")) : null,
                         monthlyPayment: str("monthlyPayment")
                             ? Number(str("monthlyPayment"))
                             : null,
@@ -320,31 +320,23 @@ export function LoansScreen() {
                                                 </dd>
                                             </div>
                                             <div>
-                                                <dt>
-                                                    {
-                                                        methods[
-                                                        plan.repaymentType
-                                                        ]
-                                                    }
-                                                </dt>
-                                                <dd>
-                                                    매월 {plan.paymentDay}일
-                                                </dd>
+                                                <dt>상환 방식</dt>
+                                                <dd>{methods[plan.repaymentType]}</dd>
                                             </div>
+                                            {plan.paymentDay != null && (
+                                                <div>
+                                                    <dt>납입일</dt>
+                                                    <dd>매월 {plan.paymentDay}일</dd>
+                                                </div>
+                                            )}
                                             <div>
                                                 <dt>만기일</dt>
                                                 <dd>
-                                                    {plan.maturityDate} (
-                                                    {info.days === 0
-                                                        ? "D-day"
-                                                        : info.days < 0
-                                                            ? "D+" + -info.days
-                                                            : "D-" +
-                                                            info.days +
-                                                            " · " +
-                                                            info.months +
-                                                            "개월"}
-                                                    )
+                                                    {info.days === null ? "없음 (취업 후 상환)" : (
+                                                        <>{plan.maturityDate} ({info.days === 0 ? "D-day" :
+                                                            info.days < 0 ? "D+" + -info.days :
+                                                            "D-" + info.days + " · " + info.months + "개월"})</>
+                                                    )}
                                                 </dd>
                                             </div>
                                             {plan.graceEndDate && (
@@ -528,24 +520,7 @@ export function LoansScreen() {
                                 type="date"
                             />
                         </FormField>
-                        <FormField label="만기일">
-                            <Input
-                                name="maturityDate"
-                                required
-                                defaultValue={edit?.maturityDate ?? ""}
-                                type="date"
-                            />
-                        </FormField>
-                        <FormField label="매월 납입일 (1~31일)">
-                            <Input
-                                name="paymentDay"
-                                required
-                                defaultValue={edit?.paymentDay ?? ""}
-                                type="number"
-                                min="1"
-                                max="31"
-                            />
-                        </FormField>
+                        <LoanSchedule edit={edit} />
                         <FormField label="월 납입 예정액 (이자 포함, 선택)">
                             <MoneyInput
                                 name="monthlyPayment"
@@ -645,5 +620,32 @@ export function LoansScreen() {
                 onConfirm={remove}
             />
         </div>
+    );
+}
+
+function LoanSchedule({edit}: {edit: Loan | null}) {
+    const [afterEmployment, setAfterEmployment] = useState(edit?.maturityDate === null);
+    const [noPaymentDay, setNoPaymentDay] = useState(edit?.paymentDay === null);
+    return (
+        <>
+            <div className={l.schedule}>
+                <FormField label="만기일">
+                    <Input name="maturityDate" type="date" disabled={afterEmployment}
+                        required={!afterEmployment} defaultValue={edit?.maturityDate ?? ""} />
+                </FormField>
+                <Checkbox checked={afterEmployment} onChange={e => setAfterEmployment(e.target.checked)}>
+                    취업 후 상환
+                </Checkbox>
+            </div>
+            <div className={l.schedule}>
+                <FormField label="매월 납입일 (1~31일)">
+                    <Input name="paymentDay" type="number" min="1" max="31" disabled={noPaymentDay}
+                        required={!noPaymentDay} defaultValue={edit?.paymentDay ?? ""} />
+                </FormField>
+                <Checkbox checked={noPaymentDay} onChange={e => setNoPaymentDay(e.target.checked)}>
+                    납입일 없음
+                </Checkbox>
+            </div>
+        </>
     );
 }

@@ -1,3 +1,4 @@
+import { OptionalLoanSchedule1796688000009 } from "./database/migrations/1796688000009-OptionalLoanSchedule";
 import { LoansModule } from "./loans/loans.module";
 import { AddLoans1796688000008 } from "./database/migrations/1796688000008-AddLoans";
 import { Module } from "@nestjs/common";
@@ -72,6 +73,7 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
           AddAccountDormancy1796688000006,
           AddDormancyReauthentication1796688000007,
           AddLoans1796688000008,
+          OptionalLoanSchedule1796688000009,
           AddSavingsPlans1796688000004,
           AddRecurringDeletionScopes1796688000003,
           DropNotificationImportTables1796438400000,

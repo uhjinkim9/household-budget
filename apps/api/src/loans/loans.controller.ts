@@ -28,6 +28,7 @@ import {
     Min,
     IsIn,
     IsNumber,
+    ValidateIf,
     ValidateBy,
 } from "class-validator";
 import {DataSource} from "typeorm";
@@ -77,12 +78,14 @@ export class LoanDto {
     @Matches(datePattern)
     @IsDateString({strict: true})
     startDate?: string;
-    @Matches(datePattern) @IsDateString({strict: true}) maturityDate!: string;
+    @ValidateIf((_, value) => value !== null)
+    @Matches(datePattern) @IsDateString({strict: true}) maturityDate!: string | null;
     @IsOptional()
     @Matches(datePattern)
     @IsDateString({strict: true})
     graceEndDate?: string;
-    @IsInt() @Min(1) @Max(31) paymentDay!: number;
+    @ValidateIf((_, value) => value !== null)
+    @IsInt() @Min(1) @Max(31) paymentDay!: number | null;
     @IsOptional() @IsInt() @Min(0) @Max(limit) monthlyPayment?: number;
     @IsOptional()
     @IsNumber({maxDecimalPlaces: 2})
@@ -159,9 +162,9 @@ export class LoansController {
     ) {
         await this.access.assertOwner(user, workspace);
         if (
-            (dto.startDate && dto.startDate > dto.maturityDate) ||
+            (dto.maturityDate && dto.startDate && dto.startDate > dto.maturityDate) ||
             (dto.graceEndDate &&
-                (dto.graceEndDate > dto.maturityDate ||
+                ((dto.maturityDate && dto.graceEndDate > dto.maturityDate) ||
                     dto.graceEndDate < (dto.startDate ?? "")))
         )
             throw new BadRequestException(

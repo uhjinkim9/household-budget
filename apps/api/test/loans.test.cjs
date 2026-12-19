@@ -21,3 +21,9 @@ test("이자만 납입할 수 있고 음수 원금은 거부한다", async () =>
   await validate(payment, PaymentDto);
   await assert.rejects(validate({ ...payment, principal: -1 }, PaymentDto), { status: 400 });
 });
+
+test("만기일과 납입일을 각각 또는 함께 없앨 수 있다", async () => {
+  for (const schedule of [{ maturityDate: null }, { paymentDay: null }, { maturityDate: null, paymentDay: null }]) {
+    await validate({ ...loan, ...schedule });
+  }
+});
