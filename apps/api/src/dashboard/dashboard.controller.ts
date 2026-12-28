@@ -7,7 +7,6 @@ import { AuthGuard } from "@nestjs/passport";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Between, LessThanOrEqual, Not, Repository } from "typeorm";
 import {
-  ApprovalStatus,
   BalanceMode,
   Transaction,
   TransactionType,
@@ -43,7 +42,7 @@ export class DashboardController {
   ) {
     const { workspaceId, asOf } = query;
     await this.access.assertViewer(user.id, workspaceId);
-    const eligible = { workspaceId, approvalStatus: Not(ApprovalStatus.CANCELLED) };
+    const eligible = { workspaceId };
     const rows = await this.transactions.find({
       where: [
         { ...eligible, date: LessThanOrEqual(asOf) },
@@ -180,13 +179,11 @@ export class DashboardController {
         {
           workspaceId,
           date: Between(from, to),
-          approvalStatus: Not(ApprovalStatus.CANCELLED),
         },
         {
           workspaceId,
           date: LessThanOrEqual(to),
           recurrenceRule: "MONTHLY",
-          approvalStatus: Not(ApprovalStatus.CANCELLED),
         },
       ],
     });
@@ -266,7 +263,6 @@ export class DashboardController {
       where: {
         workspaceId,
         date: LessThanOrEqual(to),
-        approvalStatus: Not(ApprovalStatus.CANCELLED),
         type: Not(TransactionType.BALANCE),
       },
       relations: { foodItems: true },

@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
+import { resolveWebUrl } from "./config/public-url.util";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const AUTH_RATE_LIMIT = 30;
@@ -94,7 +95,7 @@ async function bootstrap() {
     ],
   });
   app.enableCors({
-    origin: process.env.WEB_URL ?? "http://localhost:3000",
+    origin: resolveWebUrl(),
     credentials: true,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));

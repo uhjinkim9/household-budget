@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
 import { hasSession } from "@/lib/auth";
-import { API_BASE } from "@/lib/http";
+import { API_BASE, requireApiBase } from "@/lib/http";
 import s from "@/components/auth/AuthForm.module.scss";
 
 export default function LoginPage() {
@@ -26,7 +26,13 @@ export default function LoginPage() {
       "returnUrl",
     );
     const query = returnUrl ? "?returnUrl=" + encodeURIComponent(returnUrl) : "";
-    window.location.assign(API_BASE + "/auth/oidc/login" + query);
+    try {
+      window.location.assign(requireApiBase() + "/auth/oidc/login" + query);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "로그인을 시작하지 못했습니다.",
+      );
+    }
   }
 
   return (

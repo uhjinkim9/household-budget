@@ -10,8 +10,21 @@ export interface AuthResponse {
 
 export const USER_KEY = "budget-user";
 export const ACTIVE_WORKSPACE_KEY = "budget-active-workspace";
+const DEVELOPMENT_API_BASE = "http://localhost:4000/api";
+// next build의 정적 프리렌더 단계에서는 NEXT_PUBLIC_API_URL이 비어 있을 수 있으므로
+// 모듈 로드 시점에는 예외를 던지지 않고, 실제 API 호출 시점에 프로덕션 누락을 검증한다.
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+  process.env.NEXT_PUBLIC_API_URL?.trim() ||
+  (process.env.NODE_ENV === "production" ? "" : DEVELOPMENT_API_BASE);
+
+export function requireApiBase(): string {
+  if (!API_BASE) {
+    throw new Error(
+      "프로덕션 환경에서는 NEXT_PUBLIC_API_URL 환경변수가 반드시 설정되어야 합니다.",
+    );
+  }
+  return API_BASE;
+}
 export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export const REQUEST_TIMEOUT_MESSAGE =
   "요청 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.";
@@ -70,7 +83,7 @@ export async function publicPost<T>(
   path: string,
   body?: Record<string, unknown>,
 ) {
-  const response = await fetchWithTimeout(`${API_BASE}${path}`, {
+  const response = await fetchWithTimeout(`${requireApiBase()}${path}`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -92,7 +105,7 @@ export function removeStoredSession() {
 }
 
 async function fetchWithAccessToken(path: string, init?: RequestInit) {
-  return fetchWithTimeout(`${API_BASE}${path}`, {
+  return fetchWithTimeout(`${requireApiBase()}${path}`, {
     ...init,
     credentials: "include",
     headers: {
