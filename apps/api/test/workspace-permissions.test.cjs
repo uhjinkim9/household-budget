@@ -270,11 +270,11 @@ test("MEMBER는 카드·현금 결제수단을 추가·수정·삭제할 수 있
   assert.equal(removed.status, 200);
 });
 
-test("VIEWER는 대출·저축·결제수단 목록 조회만 가능하고 모든 편집은 403으로 막힌다", async () => {
+test("VIEWER는 대출·저축·결제수단 목록을 조회할 수 있고 모든 편집은 403으로 막힌다", async () => {
   const q = `workspaceId=${WORKSPACE_ID}`;
   assert.equal((await call("GET", `/payment-methods?${q}`, { as: VIEWER_ID })).status, 200);
-  assert.equal((await call("GET", `/loans?${q}`, { as: VIEWER_ID })).status, 403);
-  assert.equal((await call("GET", `/savings?${q}`, { as: VIEWER_ID })).status, 403);
+  assert.equal((await call("GET", `/loans?${q}`, { as: VIEWER_ID })).status, 200);
+  assert.equal((await call("GET", `/savings?${q}`, { as: VIEWER_ID })).status, 200);
 
   const attempts = [
     ["POST", `/loans?${q}`, loanBody],
