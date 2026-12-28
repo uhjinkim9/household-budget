@@ -8,13 +8,10 @@ import {
   PaymentMethod,
   PaymentMethodType,
 } from "../entities/payment-method.entity";
-import {
-  ApprovalStatus,
-  Transaction,
-  TransactionType,
-} from "../entities/transaction.entity";
+import { Transaction, TransactionType } from "../entities/transaction.entity";
 import { KoreanBusinessDayService } from "../holidays/korean-business-day.service";
 import { DiscordWebhookService } from "./discord-webhook.service";
+import { todayInKorea } from "./kst-date.util";
 
 @Injectable()
 export class CardPaymentReminderScheduler {
@@ -37,18 +34,7 @@ export class CardPaymentReminderScheduler {
     waitForCompletion: true,
   })
   async notifyToday() {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .reduce<Record<string, string>>((result, part) => {
-        result[part.type] = part.value;
-        return result;
-      }, {});
-    const today = `${parts.year}-${parts.month}-${parts.day}`;
+    const today = todayInKorea();
     const cards = await this.paymentMethods.findBy({
       type: PaymentMethodType.CREDIT_CARD,
     });
@@ -105,7 +91,6 @@ export class CardPaymentReminderScheduler {
       where: {
         paymentMethodId: cardId,
         date: LessThanOrEqual(to),
-        approvalStatus: Not(ApprovalStatus.CANCELLED),
         type: Not(TransactionType.BALANCE),
       },
     });

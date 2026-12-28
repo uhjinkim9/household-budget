@@ -63,7 +63,6 @@ export class SavingsController {
          SELECT COALESCE(sum(t.amount), 0) AS total, count(*)::int AS count
          FROM transactions t
          WHERE t.workspace_id = p.workspace_id AND t.savings_plan_id = p.id
-           AND t.approval_status = 'APPROVED'
            AND (t.recurrence_stop_date IS NULL OR t.date < t.recurrence_stop_date)
            AND NOT (t.date::text = ANY(t.recurrence_exceptions))
        ) payments

@@ -1,17 +1,4 @@
-export function todayInKorea(now: Date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .formatToParts(now)
-    .reduce<Record<string, string>>((result, part) => {
-      result[part.type] = part.value;
-      return result;
-    }, {});
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+export { todayInKorea } from "./kst-date.util";
 
 /**
  * 지정한 연·월의 상환일을 말일 기준으로 보정한 YYYY-MM-DD 문자열로 돌려준다.

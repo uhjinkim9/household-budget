@@ -5,6 +5,7 @@ import { In, Repository } from "typeorm";
 import { FoodExpirationNotification } from "../entities/food-expiration-notification.entity";
 import { TransactionFoodItem } from "../entities/transaction-food-item.entity";
 import { DiscordWebhookService } from "./discord-webhook.service";
+import { todayInKorea } from "./kst-date.util";
 
 @Injectable()
 export class FoodExpirationReminderScheduler {
@@ -24,7 +25,7 @@ export class FoodExpirationReminderScheduler {
     waitForCompletion: true,
   })
   async notifyUpcoming() {
-    const today = this.todayInKorea();
+    const today = todayInKorea();
     const targetDates = new Map([
       [this.addDays(today, 3), 3],
       [this.addDays(today, 1), 1],
@@ -76,21 +77,6 @@ export class FoodExpirationReminderScheduler {
       if (code === "23505") return false;
       throw error;
     }
-  }
-
-  private todayInKorea() {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .reduce<Record<string, string>>((result, part) => {
-        result[part.type] = part.value;
-        return result;
-      }, {});
-    return `${parts.year}-${parts.month}-${parts.day}`;
   }
 
   private addDays(value: string, days: number) {

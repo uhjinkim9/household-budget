@@ -5,12 +5,9 @@ import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { FixedExpenseNotification } from "../entities/fixed-expense-notification.entity";
-import {
-  ApprovalStatus,
-  Transaction,
-  TransactionType,
-} from "../entities/transaction.entity";
+import { Transaction, TransactionType } from "../entities/transaction.entity";
 import { DiscordWebhookService } from "./discord-webhook.service";
+import { todayInKorea } from "./kst-date.util";
 
 @Injectable()
 export class FixedExpenseReminderScheduler {
@@ -31,11 +28,10 @@ export class FixedExpenseReminderScheduler {
     waitForCompletion: true,
   })
   async notifyUpcoming() {
-    const today = this.todayInKorea();
+    const today = todayInKorea();
     const items = await this.transactions.findBy({
       type: TransactionType.FIXED,
       recurrenceRule: "MONTHLY",
-      approvalStatus: ApprovalStatus.APPROVED,
     });
 
     for (const item of items) {
@@ -93,21 +89,6 @@ export class FixedExpenseReminderScheduler {
       if (code === "23505") return false;
       throw error;
     }
-  }
-
-  private todayInKorea() {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .reduce<Record<string, string>>((result, part) => {
-        result[part.type] = part.value;
-        return result;
-      }, {});
-    return `${parts.year}-${parts.month}-${parts.day}`;
   }
 
   private daysBetween(from: string, to: string) {

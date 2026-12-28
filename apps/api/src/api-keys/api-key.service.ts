@@ -28,8 +28,6 @@ export class ApiKeyService {
     if (record.keyValueEncrypted?.startsWith("v1:"))
       return this.crypto.decrypt(record.keyValueEncrypted);
     if (record.keyValue) return record.keyValue;
-    // 개발 중 key_value_encrypted 컬럼에 직접 넣은 기존 평문도 임시 호환한다.
-    if (record.keyValueEncrypted) return record.keyValueEncrypted;
     throw new NotFoundException(`'${id}' API 키 값이 비어 있습니다.`);
   }
   async save(input: SaveApiKey) {

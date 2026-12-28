@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiBase } from "@/lib/http";
 
 export function GET(request: NextRequest) {
-  const apiBase =
-    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
-  const callback = new URL(`${apiBase}/auth/oidc/callback`);
+  const callback = new URL(
+    `${requireApiBase()}/auth/oidc/callback`,
+    request.nextUrl.origin,
+  );
   request.nextUrl.searchParams.forEach((value, key) =>
     callback.searchParams.set(key, value),
   );

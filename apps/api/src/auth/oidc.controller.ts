@@ -17,6 +17,7 @@ import { AuthUser } from "./auth-user.decorator";
 import { AuthService } from "./auth.service";
 import { OidcService } from "./oidc.service";
 import { DormantAccountException } from "./require-active-user";
+import { resolveWebUrl } from "../config/public-url.util";
 
 class LinkAccountDto {
   @IsString()
@@ -42,7 +43,7 @@ export class OidcController {
     const redirectUri = config.get<string>("OIDC_REDIRECT_URI");
     this.webOrigin = redirectUri
       ? new URL(redirectUri).origin
-      : config.get<string>("WEB_URL", "http://localhost:3000");
+      : resolveWebUrl(config.get<string>("WEB_URL"));
   }
 
   @Get("oidc/login")

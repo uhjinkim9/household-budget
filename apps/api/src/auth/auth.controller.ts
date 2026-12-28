@@ -5,6 +5,7 @@ import { AuthCookieService } from "./auth-cookie.service";
 import { OidcService } from "./oidc.service";
 import { AuthService } from "./auth.service";
 import { DormantAccountException } from "./require-active-user";
+import { resolvePublicUrl } from "../config/public-url.util";
 
 class PresenceDto {
   @IsString()
@@ -95,7 +96,11 @@ export class AuthController {
     await this.auth.logout(this.cookies.read(request, "budget-refresh-token"));
     const logoutUrl = await this.oidc.logoutUrl(
       this.cookies.read(request, "budget-oidc-session"),
-      process.env.OIDC_POST_LOGOUT_REDIRECT_URI ?? "http://localhost:3000/",
+      resolvePublicUrl(
+        "OIDC_POST_LOGOUT_REDIRECT_URI",
+        process.env.OIDC_POST_LOGOUT_REDIRECT_URI,
+        "http://localhost:3000/",
+      ),
     );
     this.cookies.clearAll(response);
     return { success: true, logoutUrl };

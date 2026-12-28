@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { API_BASE } from "@/lib/http";
+import { requireApiBase } from "@/lib/http";
 
 export default function SignupPage() {
   useEffect(() => {
@@ -10,7 +10,7 @@ export default function SignupPage() {
       "returnUrl",
     );
     window.location.replace(
-      `${API_BASE}/auth/oidc/register${
+      `${requireApiBase()}/auth/oidc/register${
         returnUrl ? `?returnUrl=${encodeURIComponent(returnUrl)}` : ""
       }`,
     );

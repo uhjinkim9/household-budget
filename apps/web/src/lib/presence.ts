@@ -1,4 +1,4 @@
-import { API_BASE, USER_KEY } from "./http";
+import { requireApiBase, USER_KEY } from "./http";
 
 export function watchPresence() {
   let timer: number | undefined;
@@ -9,7 +9,7 @@ export function watchPresence() {
     try {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (!timeZone) return;
-      await fetch(`${API_BASE}/auth/presence`, {
+      await fetch(`${requireApiBase()}/auth/presence`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
