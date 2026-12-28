@@ -93,7 +93,9 @@ export class LoanDto {
     @Max(100)
     earlyRepaymentFeeRate?: number;
     @IsOptional() @IsString() @MaxLength(500) memo?: string;
-    @IsOptional() @IsInt() @Min(1) version?: number;
+}
+export class UpdateLoanDto extends LoanDto {
+    @IsInt() @Min(1) version!: number;
 }
 export class PaymentDto {
     @IsInt() @Min(0) @Max(limit) principal!: number;
@@ -149,16 +151,17 @@ export class LoansController {
     update(
         @AuthUser() user: {id: string},
         @Query("workspaceId", ParseUUIDPipe) workspace: string,
-        @Body() dto: LoanDto,
+        @Body() dto: UpdateLoanDto,
         @Param("id", ParseUUIDPipe) id: string,
     ) {
-        return this.save(user.id, workspace, dto, id);
+        return this.save(user.id, workspace, dto, id, dto.version);
     }
     private async save(
         user: string,
         workspace: string,
         dto: LoanDto,
         id?: string,
+        version?: number,
     ) {
         await this.access.assertEditor(user, workspace);
         if (
@@ -194,7 +197,7 @@ export class LoansController {
                 id
                     ? `WITH updated AS (UPDATE loans SET name=$2,bank=$3,owner=$4,principal_amount=$5,remaining_balance=$6,interest_rate=$7,rate_type=$8,interest_method=$9,repayment_type=$10,start_date=$11,maturity_date=$12,payment_day=$13,monthly_payment=$14,early_repayment_fee_rate=$15,memo=$16,grace_end_date=$17,version=version+1 WHERE workspace_id=$1 AND id=$18 AND version=$19 RETURNING id) SELECT * FROM updated`
                     : `INSERT INTO loans(workspace_id,name,bank,owner,principal_amount,remaining_balance,interest_rate,rate_type,interest_method,repayment_type,start_date,maturity_date,payment_day,monthly_payment,early_repayment_fee_rate,memo,grace_end_date) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
-                id ? [...values, id, dto.version] : values,
+                id ? [...values, id, version] : values,
             );
             if (!row)
                 throw new ConflictException(
@@ -219,7 +222,7 @@ export class LoansController {
         return this.db.transaction(async (m) => {
             const [loan] = await m.query(
                 `WITH paid AS (UPDATE loans SET remaining_balance=remaining_balance-$3,version=version+1
- WHERE workspace_id=$1 AND id=$2 AND remaining_balance>0 AND remaining_balance>=$3 AND version=$4 RETURNING name)
+ WHERE workspace_id=$1 AND id=$2 AND ($3 = 0 OR remaining_balance >= $3) AND version=$4 RETURNING name)
  SELECT name,(now() AT TIME ZONE 'Asia/Seoul')::date::text AS today FROM paid`,
                 [workspace, id, principal, version],
             );

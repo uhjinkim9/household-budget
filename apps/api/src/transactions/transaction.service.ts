@@ -156,6 +156,7 @@ export class TransactionService {
       if (!item) throw new NotFoundException();
       const recurring = item.type === TransactionType.FIXED && item.recurrenceRule === "MONTHLY";
       if (scope === "ALL" || (!recurring && !scope)) {
+        await this.restoreLoanPayments(manager, id);
         await manager.remove(item);
       } else {
         if (!recurring || !date || !["ONE", "FUTURE"].includes(scope ?? "")) {
@@ -170,6 +171,25 @@ export class TransactionService {
       }
       return { id };
     });
+  }
+
+  private async restoreLoanPayments(manager: EntityManager, transactionId: string) {
+    const payments: Array<{loanId: string; principal: string | number}> =
+      await manager.query(
+        'SELECT loan_id AS "loanId", principal FROM loan_payments WHERE transaction_id = $1',
+        [transactionId],
+      );
+    if (!payments?.length) return;
+    for (const payment of payments) {
+      await manager.query(
+        "UPDATE loans SET remaining_balance = LEAST(principal_amount, remaining_balance + $2), version = version + 1 WHERE id = $1",
+        [payment.loanId, payment.principal],
+      );
+    }
+    await manager.query(
+      "DELETE FROM loan_payments WHERE transaction_id = $1",
+      [transactionId],
+    );
   }
 
   private async validateBalanceAdjustment(data: TransactionWriteData) {
