@@ -115,7 +115,7 @@ export class LoansController {
         @AuthUser() user: {id: string},
         @Query("workspaceId", ParseUUIDPipe) workspace: string,
     ) {
-        await this.access.assertEditor(user.id, workspace);
+        await this.access.assertViewer(user.id, workspace);
         return this.db.query(
             `SELECT id,version,
  name AS "name",

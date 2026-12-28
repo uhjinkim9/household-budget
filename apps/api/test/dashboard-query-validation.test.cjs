@@ -38,6 +38,10 @@ Module({
     {
       provide: WorkspaceAccessService,
       useValue: {
+        assertViewer: async (userId, workspaceId) => {
+          accessCalls.push({ userId, workspaceId });
+          return { role: "OWNER" };
+        },
         assertEditor: async (userId, workspaceId) => {
           accessCalls.push({ userId, workspaceId });
           return { role: "OWNER" };

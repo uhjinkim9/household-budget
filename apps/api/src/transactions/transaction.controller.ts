@@ -197,6 +197,6 @@ export class TransactionController {
     if (date !== undefined && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
       throw new BadRequestException("날짜를 확인해주세요.");
     }
-    return this.transactions.remove(id, workspaceId, scope, date);
+    return this.transactions.remove(id, workspaceId, user.id, scope, date);
   }
 }

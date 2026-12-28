@@ -147,7 +147,7 @@ export class TransactionService {
     });
   }
 
-  async remove(id: string, workspaceId: string, scope?: string, date?: string) {
+  async remove(id: string, workspaceId: string, userId: string, scope?: string, date?: string) {
     return this.dataSource.transaction(async (manager) => {
       const item = await manager.findOne(Transaction, {
         where: { id, workspaceId },
@@ -169,6 +169,7 @@ export class TransactionService {
         else item.recurrenceStopDate = date;
         await manager.save(item);
       }
+      await recordActivity(manager, userId);
       return { id };
     });
   }

@@ -12,6 +12,9 @@ export const USER_KEY = "budget-user";
 export const ACTIVE_WORKSPACE_KEY = "budget-active-workspace";
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+export const REQUEST_TIMEOUT_MESSAGE =
+  "요청 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.";
 
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -38,7 +41,7 @@ export async function publicPost<T>(
   path: string,
   body?: Record<string, unknown>,
 ) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetchWithTimeout(`${API_BASE}${path}`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -60,7 +63,7 @@ export function removeStoredSession() {
 }
 
 async function fetchWithAccessToken(path: string, init?: RequestInit) {
-  return fetch(`${API_BASE}${path}`, {
+  return fetchWithTimeout(`${API_BASE}${path}`, {
     ...init,
     credentials: "include",
     headers: {
@@ -68,6 +71,34 @@ async function fetchWithAccessToken(path: string, init?: RequestInit) {
       ...init?.headers,
     },
   });
+}
+
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (timedOut) throw new Error(REQUEST_TIMEOUT_MESSAGE);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
+  }
 }
 
 function refreshAccessToken() {

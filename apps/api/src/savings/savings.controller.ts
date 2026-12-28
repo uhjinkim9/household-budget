@@ -48,7 +48,7 @@ export class SavingsController {
 
   @Get()
   async list(@AuthUser() user: { id: string }, @Query("workspaceId", ParseUUIDPipe) workspaceId: string) {
-    await this.access.assertEditor(user.id, workspaceId);
+    await this.access.assertViewer(user.id, workspaceId);
     const plans: { startDate: string; maturityDate: string; transferDay: number; rollToBusinessDay: boolean; today: string }[] = await this.db.query(
       `SELECT p.id, p.name, p.bank, p.monthly_amount AS "monthlyAmount",
               p.transfer_day AS "transferDay", p.start_date::text AS "startDate",

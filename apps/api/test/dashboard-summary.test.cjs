@@ -128,7 +128,7 @@ test("dashboard summary counts recurring fixed expenses once and excludes budget
       },
     },
     { findBy: async () => cards },
-    { assertEditor: async () => ({}) },
+    { assertViewer: async () => ({}), assertEditor: async () => ({}) },
     {},
   );
   // balance 조회는 이 테스트의 관심사가 아니므로 고정값으로 대체합니다.

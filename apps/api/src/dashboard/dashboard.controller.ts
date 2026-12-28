@@ -42,7 +42,7 @@ export class DashboardController {
     @Query() query: DashboardBalanceQueryDto,
   ) {
     const { workspaceId, asOf } = query;
-    await this.access.assertEditor(user.id, workspaceId);
+    await this.access.assertViewer(user.id, workspaceId);
     const eligible = { workspaceId, approvalStatus: Not(ApprovalStatus.CANCELLED) };
     const rows = await this.transactions.find({
       where: [
@@ -174,7 +174,7 @@ export class DashboardController {
     @Query() query: DashboardDateRangeQueryDto,
   ) {
     const { workspaceId, from, to } = query;
-    await this.access.assertEditor(user.id, workspaceId);
+    await this.access.assertViewer(user.id, workspaceId);
     const rows = await this.transactions.find({
       where: [
         {
@@ -244,7 +244,7 @@ export class DashboardController {
     @Query() query: DashboardBalanceQueryDto,
   ) {
     const { workspaceId, asOf } = query;
-    await this.access.assertEditor(user.id, workspaceId);
+    await this.access.assertViewer(user.id, workspaceId);
     const cards = await this.paymentMethods.findBy({
       workspaceId,
       type: PaymentMethodType.CREDIT_CARD,
@@ -261,7 +261,7 @@ export class DashboardController {
     @Query() query: DashboardDateRangeQueryDto,
   ) {
     const { workspaceId, from, to } = query;
-    await this.access.assertEditor(user.id, workspaceId);
+    await this.access.assertViewer(user.id, workspaceId);
     const rows = await this.transactions.find({
       where: {
         workspaceId,
