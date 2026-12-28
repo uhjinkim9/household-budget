@@ -344,7 +344,7 @@ export class DashboardController {
   }
 
   private dateWithClampedDay(year: number, month: number, day: number) {
-    const lastDay = new Date(year, month, 0).getDate();
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
   }
 

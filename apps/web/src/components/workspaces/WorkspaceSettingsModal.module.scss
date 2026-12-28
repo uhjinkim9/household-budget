@@ -39,7 +39,8 @@
   overflow: auto;
 }
 .generalSection,
-.webhookSection {
+.webhookSection,
+.exportSection {
   display: grid;
   gap: 12px;
 }
@@ -57,11 +58,17 @@
 .generalSection > button {
   justify-self: end;
 }
-.webhookSection {
+.webhookSection,
+.exportSection {
   padding: 15px;
   border: 1px solid $line;
   border-radius: 12px;
   background: #fafcfb;
+}
+.exportActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .webhookTitle {
   display: flex;
@@ -311,7 +318,8 @@
   .inviteList article > div {
     width: 100%;
   }
-  .webhookActions {
+  .webhookActions,
+  .exportActions {
     flex-wrap: wrap;
   }
   .webhookActions button:first-child {

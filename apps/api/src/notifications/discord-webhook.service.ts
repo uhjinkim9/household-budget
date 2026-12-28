@@ -130,7 +130,7 @@ export class DiscordWebhookService {
             username: "Mercury Lab Household Budget",
             content: content.slice(0, 2000),
           }),
-          signal: AbortSignal.timeout(7_000),
+          signal: AbortSignal.timeout(5_000),
         },
       );
       if (!response.ok) throw new Error(`Discord 응답 코드 ${response.status}`);

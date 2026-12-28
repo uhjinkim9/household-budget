@@ -23,6 +23,7 @@ export function WorkspaceSettingsModal({
       initialTab,
     ),
     [inviteBusy, setInviteBusy] = useState(false),
+    [exportBusy, setExportBusy] = useState(""),
     [webhookBusy, setWebhookBusy] = useState(""),
     [webhookMessage, setWebhookMessage] = useState(""),
     [copiedCode, setCopiedCode] = useState("");
@@ -94,6 +95,30 @@ export function WorkspaceSettingsModal({
       setError(e instanceof Error ? e.message : "웹훅을 저장하지 못했습니다.");
     } finally {
       setWebhookBusy("");
+    }
+  }
+  async function exportWorkspace(format: "json" | "csv") {
+    setExportBusy(format);
+    setError("");
+    try {
+      const blob = await workspaceSettingsApi.exportData(workspace!.id, format);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const today = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Seoul",
+      }).format(new Date());
+      link.href = url;
+      link.download = `${workspace!.name}-${today}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "데이터를 내보내지 못했습니다.",
+      );
+    } finally {
+      setExportBusy("");
     }
   }
   async function testDiscordWebhook() {
@@ -369,6 +394,35 @@ export function WorkspaceSettingsModal({
                 </div>
               )}
             </form>
+            <div className={s.exportSection}>
+              <div className={s.webhookTitle}>
+                <div>
+                  <b>가계부 데이터 내보내기</b>
+                  <p>
+                    거래 내역과 결제 수단·저축·대출 정보를 파일로 내려받아요.
+                    CSV는 거래 내역만, JSON은 가계 전체 요약을 담아요.
+                  </p>
+                </div>
+              </div>
+              <div className={s.exportActions}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => exportWorkspace("json")}
+                  disabled={Boolean(exportBusy)}
+                >
+                  {exportBusy === "json" ? "내보내는 중…" : "JSON 내보내기"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => exportWorkspace("csv")}
+                  disabled={Boolean(exportBusy)}
+                >
+                  {exportBusy === "csv" ? "내보내는 중…" : "CSV 내보내기"}
+                </Button>
+              </div>
+            </div>
           </div>
         ) : tab === "members" ? (
           <div className={s.memberList}>

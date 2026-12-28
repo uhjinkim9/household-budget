@@ -17,6 +17,7 @@ import { NotificationPublisher } from "./notification-publisher";
 import { CardPaymentReminderScheduler } from "./card-payment-reminder.scheduler";
 import { FixedExpenseReminderScheduler } from "./fixed-expense-reminder.scheduler";
 import { FoodExpirationReminderScheduler } from "./food-expiration-reminder.scheduler";
+import { LoanPaymentReminderScheduler } from "./loan-payment-reminder.scheduler";
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { FoodExpirationReminderScheduler } from "./food-expiration-reminder.sche
     CardPaymentReminderScheduler,
     FixedExpenseReminderScheduler,
     FoodExpirationReminderScheduler,
+    LoanPaymentReminderScheduler,
     DirectNotificationPublisher,
     {
       provide: NotificationPublisher,
