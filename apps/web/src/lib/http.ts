@@ -37,6 +37,35 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return parseResponse<T>(response);
 }
 
+export async function requestBlob(
+  path: string,
+  init?: RequestInit,
+): Promise<Blob> {
+  let response = await fetchWithAccessToken(path, init);
+  if (response.status === 401) {
+    await rejectDormant(response);
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
+      expireSession();
+      throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
+    }
+    response = await fetchWithAccessToken(path, init);
+    if (response.status === 401) {
+      await rejectDormant(response);
+      expireSession();
+      throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
+    }
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const message = Array.isArray(body.message)
+      ? body.message[0]
+      : body.message;
+    throw new Error(message ?? "파일을 내려받지 못했습니다.");
+  }
+  return response.blob();
+}
+
 export async function publicPost<T>(
   path: string,
   body?: Record<string, unknown>,

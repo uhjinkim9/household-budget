@@ -9,7 +9,7 @@ export function monthlyOccurrences(
   for (let index = monthIndex(from > row.date ? from : row.date); index <= monthIndex(to); index++) {
     const year = Math.floor(index / 12);
     const month = index % 12 + 1;
-    const lastDay = new Date(year, month, 0).getDate();
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const date = `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
     if (row.recurrenceStopDate && date >= row.recurrenceStopDate) break;
     if (date >= from && date <= to && date >= row.date && !row.recurrenceExceptions?.includes(date)) dates.push(date);

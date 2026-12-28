@@ -1,5 +1,5 @@
 import type { Workspace } from "./api";
-import { request } from "./http";
+import { request, requestBlob } from "./http";
 export interface WorkspaceMember {
   id: string;
   userId: string;
@@ -43,6 +43,8 @@ export interface DiscordWebhookSetting {
 }
 export const workspaceSettingsApi = {
   get: (id: string) => request<WorkspaceSettings>(`/workspaces/${id}/settings`),
+  exportData: (id: string, format: "json" | "csv") =>
+    requestBlob(`/workspaces/${id}/export?format=${format}`),
   members: (id: string) =>
     request<WorkspaceMember[]>(`/workspaces/${id}/members`),
   transferOwnership: (workspaceId: string, memberId: string) =>

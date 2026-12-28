@@ -12,6 +12,7 @@
     "test:metrics": "npm run build && node --test test/api-metrics.test.cjs",
     "test:permissions": "npm run build && node --test test/workspace-permissions.test.cjs",
     "test:loans": "npm run build && node --test test/loans.test.cjs",
+    "test:loan-reminder-export": "npm run build && node --test test/loan-reminder-export.test.cjs",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert"
   },
