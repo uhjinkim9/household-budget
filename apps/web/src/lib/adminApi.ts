@@ -7,7 +7,8 @@ import { API_BASE } from "./http";
 
 export type AdminMe = {
   admin: true;
-  userId: string;
+  /** /admin 전용 관리자 세션(로컬 가계부 계정과 미연결)이면 null */
+  userId: string | null;
   mercurySubject: string | null;
   email: string | null;
   name: string | null;

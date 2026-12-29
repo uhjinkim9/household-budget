@@ -16,10 +16,19 @@ const { AdminAuthService } = require("../dist/admin/admin-auth.service.js");
 const { AdminGuard } = require("../dist/admin/admin.guard.js");
 const { AdminController } = require("../dist/admin/admin.controller.js");
 const { OidcService } = require("../dist/auth/oidc.service.js");
+const { AdminSessionService } = require("../dist/auth/admin-session.service.js");
+const { AuthCookieService } = require("../dist/auth/auth-cookie.service.js");
+const { OidcController } = require("../dist/auth/oidc.controller.js");
+const { AuthController } = require("../dist/auth/auth.controller.js");
+const { JwtStrategy } = require("../dist/auth/jwt.strategy.js");
 const { MonitoringService } = require("../dist/monitoring/monitoring.service.js");
 const { HEADERS_METADATA } = require("@nestjs/common/constants");
-const { Module } = require("@nestjs/common");
+const { Controller, Get, Module, UseGuards } = require("@nestjs/common");
+const { ConfigService } = require("@nestjs/config");
+const { JwtService } = require("@nestjs/jwt");
+const { PassportModule, AuthGuard } = require("@nestjs/passport");
 const { NestFactory } = require("@nestjs/core");
+const { DataSource } = require("typeorm");
 
 const config = (baseUrl) => ({
   get: (key, fallback) => (key === "MERCURY_IDENTITY_API_URL" ? baseUrl : fallback),
@@ -706,4 +715,514 @@ test("OidcService.adminAccess verifies the stored Keycloak token with mercury-ap
   const missing = Object.create(OidcService.prototype);
   Object.assign(missing, { sessions: { findOne: async () => null } });
   assert.equal(await missing.adminAccess(randomUUID()), null);
+});
+
+function adminTestConfig(overrides = {}) {
+  const values = {
+    JWT_SECRET: "test-secret",
+    JWT_REFRESH_DAYS: "30",
+    NODE_ENV: "production",
+    OIDC_REDIRECT_URI: "https://household-budget.example.test/api/auth/oidc/callback",
+    ...overrides,
+  };
+  return {
+    get: (key, fallback) => (key in values ? values[key] : fallback),
+  };
+}
+
+function cookieRecorder() {
+  const calls = { set: [], cleared: [], redirects: [] };
+  return {
+    calls,
+    response: {
+      cookie: (name, value, options) => calls.set.push({ name, value, options }),
+      clearCookie: (name, options) => calls.cleared.push({ name, options }),
+      redirect: (url) => calls.redirects.push(url),
+    },
+  };
+}
+
+test("AdminSessionService signs a dedicated admin session token and rejects other token types", async () => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const service = new AdminSessionService(jwt, configStub);
+
+  const token = await service.sign({ oidcSessionId: "sid-1", mercurySubject: "sub-1" });
+  assert.deepEqual(await service.verify(token), {
+    oidcSessionId: "sid-1",
+    mercurySubject: "sub-1",
+  });
+  assert.equal(service.maxAgeMs, 30 * 24 * 60 * 60 * 1000);
+
+  // 일반 앱 JWT(typ 없음)는 관리자 세션 쿠키로 쓸 수 없다.
+  const appToken = await jwt.signAsync(
+    { sub: randomUUID(), email: "user@example.com", sessionVersion: 0 },
+    { secret: "test-secret", expiresIn: "15m" },
+  );
+  assert.equal(await service.verify(appToken), null);
+
+  const forged = await jwt.signAsync(
+    { typ: "admin-session", oidcSessionId: "sid-1", mercurySubject: "sub-1" },
+    { secret: "another-secret" },
+  );
+  assert.equal(await service.verify(forged), null);
+  assert.equal(await service.verify(token + "x"), null);
+  assert.equal(await service.verify(""), null);
+
+  const expired = await jwt.signAsync(
+    { typ: "admin-session", oidcSessionId: "sid-1", mercurySubject: "sub-1" },
+    { secret: "test-secret", expiresIn: -10 },
+  );
+  assert.equal(await service.verify(expired), null);
+});
+
+test("AdminAuthService accepts a signed admin-only session cookie only when the verified token has mercury-admin", async () => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const adminSessions = new AdminSessionService(jwt, configStub);
+  const cookies = new AuthCookieService(configStub);
+  const sessionId = randomUUID();
+  const token = await adminSessions.sign({
+    oidcSessionId: sessionId,
+    mercurySubject: "kc-admin-sub",
+  });
+
+  const make = (claims) => {
+    const oidc = {
+      adminSessionAccess: async (sid, sub) => {
+        assert.equal(sid, sessionId);
+        assert.equal(sub, "kc-admin-sub");
+        return claims
+          ? { mercurySubject: "kc-admin-sub", accessToken: "kc-access", claims }
+          : null;
+      },
+    };
+    return new AdminAuthService(
+      jwt,
+      configStub,
+      {
+        query: async () => {
+          throw new Error("admin-only session must not query local users");
+        },
+      },
+      cookies,
+      oidc,
+      adminSessions,
+    );
+  };
+  const request = {
+    headers: { cookie: `budget-admin-session=${encodeURIComponent(token)}` },
+  };
+
+  const admin = await make({
+    sub: "kc-admin-sub",
+    email: "admin@example.com",
+    name: "관리자",
+    realm_access: { roles: ["mercury-admin"] },
+  }).resolve(request);
+  assert.equal(admin.authenticated, true);
+  assert.equal(admin.admin, true);
+  assert.equal(admin.accessToken, "kc-access");
+  assert.deepEqual(admin.principal, {
+    userId: null,
+    mercurySubject: "kc-admin-sub",
+    email: "admin@example.com",
+    name: "관리자",
+  });
+
+  const regular = await make({
+    sub: "kc-admin-sub",
+    email: "admin@example.com",
+    realm_access: { roles: ["mercury-user"] },
+  }).resolve(request);
+  assert.equal(regular.authenticated, true);
+  assert.equal(regular.admin, false);
+
+  const expired = await make(null).resolve(request);
+  assert.deepEqual(expired, { authenticated: false, admin: false });
+
+  // 관리자 세션 쿠키 자리에 일반 앱 JWT를 넣어도 통과하지 못한다.
+  const appToken = await jwt.signAsync(
+    { sub: randomUUID(), email: "user@example.com", sessionVersion: 0 },
+    { secret: "test-secret" },
+  );
+  assert.deepEqual(
+    await make({
+      realm_access: { roles: ["mercury-admin"] },
+    }).resolve({
+      headers: { cookie: `budget-admin-session=${encodeURIComponent(appToken)}` },
+    }),
+    { authenticated: false, admin: false },
+  );
+});
+
+test("AdminAuthService does not accept an admin-session token as the app session token", async () => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const adminSessions = new AdminSessionService(jwt, configStub);
+  const adminToken = await adminSessions.sign({
+    oidcSessionId: randomUUID(),
+    mercurySubject: "kc-admin-sub",
+  });
+  let queried = false;
+  const auth = new AdminAuthService(
+    jwt,
+    configStub,
+    {
+      query: async () => {
+        queried = true;
+        return [];
+      },
+    },
+    { read: () => "" },
+    {
+      adminAccess: async () => ({
+        mercurySubject: "kc-admin-sub",
+        accessToken: "kc-access",
+        claims: { realm_access: { roles: ["mercury-admin"] } },
+      }),
+    },
+    adminSessions,
+  );
+  const result = await auth.resolve({
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.deepEqual(result, { authenticated: false, admin: false });
+  assert.equal(queried, false);
+});
+
+test("OidcService.adminSessionAccess only accepts unlinked admin sessions and refreshes expiring tokens", async () => {
+  const sessionId = randomUUID();
+  const baseSession = {
+    id: sessionId,
+    userId: null,
+    mercurySubject: "kc-sub",
+    accessTokenEncrypted: "encrypted-access",
+    refreshTokenEncrypted: "encrypted-refresh",
+    expiresAt: new Date(Date.now() + 5 * 60_000),
+  };
+  const make = ({
+    session = baseSession,
+    verify = async (token, audience) => ({
+      sub: "kc-sub",
+      aud: audience,
+      realm_access: { roles: ["mercury-admin"] },
+    }),
+    refreshed = null,
+  } = {}) => {
+    const verified = [];
+    const oidc = Object.create(OidcService.prototype);
+    Object.assign(oidc, {
+      sessions: {
+        findOneBy: async (query) =>
+          query.id === sessionId ? { ...session } : null,
+      },
+      crypto: { decrypt: (value) => value.replace("encrypted-", "") },
+      verifyJwt: async (token, audience) => {
+        verified.push({ token, audience });
+        return verify(token, audience);
+      },
+      refreshSession: async (current) => {
+        assert.equal(current.id, sessionId);
+        if (refreshed) return refreshed;
+        return {
+          ...session,
+          accessTokenEncrypted: "encrypted-access-2",
+          expiresAt: new Date(Date.now() + 5 * 60_000),
+        };
+      },
+    });
+    return { oidc, verified };
+  };
+
+  const normal = make();
+  const result = await normal.oidc.adminSessionAccess(sessionId, "kc-sub");
+  assert.deepEqual(normal.verified, [{ token: "access", audience: "mercury-api" }]);
+  assert.equal(result.mercurySubject, "kc-sub");
+  assert.equal(result.accessToken, "access");
+
+  // 다른 sub·로컬 계정에 연결된 세션·잘못된 id는 거절한다.
+  assert.equal(await make().oidc.adminSessionAccess(sessionId, "other-sub"), null);
+  assert.equal(
+    await make({ session: { ...baseSession, userId: randomUUID() } }).oidc.adminSessionAccess(sessionId, "kc-sub"),
+    null,
+  );
+  assert.equal(await make().oidc.adminSessionAccess("not-a-uuid", "kc-sub"), null);
+  assert.equal(await make().oidc.adminSessionAccess(randomUUID(), "kc-sub"), null);
+
+  const expiring = make({
+    session: { ...baseSession, expiresAt: new Date(Date.now() - 1000) },
+    refreshed: {
+      ...baseSession,
+      accessTokenEncrypted: "encrypted-access-2",
+      expiresAt: new Date(Date.now() + 5 * 60_000),
+    },
+  });
+  const refreshedResult = await expiring.oidc.adminSessionAccess(sessionId, "kc-sub");
+  assert.deepEqual(expiring.verified, [{ token: "access-2", audience: "mercury-api" }]);
+  assert.equal(refreshedResult.accessToken, "access-2");
+
+  const invalid = make({
+    verify: async () => {
+      throw new Error("invalid signature");
+    },
+  });
+  assert.equal(await invalid.oidc.adminSessionAccess(sessionId, "kc-sub"), null);
+});
+
+test("OIDC callback for an admin-only result sets only the admin session cookie and returns to /admin", async () => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const cookies = new AuthCookieService(configStub);
+  const adminSessions = new AdminSessionService(jwt, configStub);
+  const sessionId = randomUUID();
+  const oidc = {
+    callback: async () => ({
+      kind: "admin-only",
+      mercurySubject: "kc-admin-sub",
+      oidcSessionId: sessionId,
+      returnUrl: "/admin",
+    }),
+  };
+  const auth = {
+    issueForUser: async () => {
+      throw new Error("admin-only login must not issue an app session");
+    },
+  };
+  const controller = new OidcController(configStub, oidc, auth, cookies, adminSessions);
+  const out = cookieRecorder();
+  await controller.callback(
+    { headers: { cookie: "budget-oidc-attempt=attempt-1" } },
+    out.response,
+    "code",
+    "state",
+  );
+
+  const adminCookie = out.calls.set.find((entry) => entry.name === "budget-admin-session");
+  assert.ok(adminCookie, "admin session cookie must be set");
+  assert.equal(adminCookie.options.httpOnly, true);
+  assert.equal(adminCookie.options.secure, true);
+  assert.equal(adminCookie.options.sameSite, "lax");
+  assert.equal(adminCookie.options.path, "/api");
+  assert.equal(adminCookie.options.maxAge, adminSessions.maxAgeMs);
+  assert.deepEqual(await adminSessions.verify(adminCookie.value), {
+    oidcSessionId: sessionId,
+    mercurySubject: "kc-admin-sub",
+  });
+  // 일반 앱 세션 쿠키는 발급하지 않는다.
+  assert.equal(out.calls.set.some((entry) => entry.name === "budget-access-token"), false);
+  assert.equal(out.calls.set.some((entry) => entry.name === "budget-refresh-token"), false);
+  for (const name of ["budget-access-token", "budget-refresh-token", "budget-oidc-session"]) {
+    assert.ok(out.calls.cleared.some((entry) => entry.name === name), `${name} must be cleared`);
+  }
+  assert.equal(out.calls.redirects[0], "https://household-budget.example.test/admin");
+});
+
+test("OIDC callback for a normal result clears any admin session cookie", async () => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const cookies = new AuthCookieService(configStub);
+  const adminSessions = new AdminSessionService(jwt, configStub);
+  const oidc = {
+    callback: async () => ({
+      kind: "authenticated",
+      userId: randomUUID(),
+      oidcSessionId: randomUUID(),
+      returnUrl: "/admin",
+    }),
+  };
+  const auth = {
+    issueForUser: async () => ({
+      response: { accessToken: "app-access", user: { id: "u1" } },
+      refreshToken: "app-refresh",
+    }),
+  };
+  const controller = new OidcController(configStub, oidc, auth, cookies, adminSessions);
+  const out = cookieRecorder();
+  await controller.callback(
+    { headers: { cookie: "budget-oidc-attempt=attempt-1" } },
+    out.response,
+    "code",
+    "state",
+  );
+
+  assert.ok(out.calls.set.some((entry) => entry.name === "budget-access-token"));
+  assert.ok(out.calls.set.some((entry) => entry.name === "budget-refresh-token"));
+  assert.equal(out.calls.set.some((entry) => entry.name === "budget-admin-session"), false);
+  assert.ok(out.calls.cleared.some((entry) => entry.name === "budget-admin-session"));
+  assert.equal(
+    out.calls.redirects[0],
+    "https://household-budget.example.test/auth/oidc/complete?returnUrl=%2Fadmin",
+  );
+});
+
+test("logout ends the admin-only OIDC session and clears the admin session cookie", async () => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const cookies = new AuthCookieService(configStub);
+  const adminSessions = new AdminSessionService(jwt, configStub);
+  const sessionId = randomUUID();
+  const token = await adminSessions.sign({
+    oidcSessionId: sessionId,
+    mercurySubject: "kc-admin-sub",
+  });
+  const calls = { appLogout: [], logoutOidc: [] };
+  const controller = new AuthController(
+    {
+      logout: async (refreshToken) => {
+        calls.appLogout.push(refreshToken);
+      },
+    },
+    cookies,
+    {
+      logoutUrl: async (id, redirect) => {
+        calls.logoutOidc.push({ id, redirect });
+        return "https://accounts.example.test/logout";
+      },
+    },
+    adminSessions,
+  );
+  const out = cookieRecorder();
+  const result = await controller.logout(
+    { headers: { cookie: `budget-admin-session=${encodeURIComponent(token)}` } },
+    out.response,
+  );
+
+  assert.deepEqual(calls.appLogout, [""]);
+  assert.equal(calls.logoutOidc[0].id, sessionId);
+  assert.equal(result.logoutUrl, "https://accounts.example.test/logout");
+  assert.ok(out.calls.cleared.some((entry) => entry.name === "budget-admin-session"));
+});
+
+test("admin-only session opens /api/admin/me but never a regular JwtAuthGuard API over HTTP", async (t) => {
+  const jwt = new JwtService({});
+  const configStub = adminTestConfig();
+  const cookies = new AuthCookieService(configStub);
+  const adminSessions = new AdminSessionService(jwt, configStub);
+  const sessionId = randomUUID();
+  const subject = randomUUID();
+  let claims = {
+    sub: subject,
+    email: "admin@example.com",
+    name: "관리자",
+    realm_access: { roles: ["mercury-admin"] },
+  };
+  const oidc = {
+    adminSessionAccess: async (sid, sub) =>
+      sid === sessionId && sub === subject
+        ? { mercurySubject: subject, accessToken: "kc-access", claims }
+        : null,
+  };
+  const db = {
+    query: async () => {
+      throw new Error("admin-only session must not query local users");
+    },
+    manager: { findOne: async () => null },
+  };
+  const adminAuth = new AdminAuthService(jwt, configStub, db, cookies, oidc, adminSessions);
+  const oidcCallback = {
+    callback: async () => ({
+      kind: "admin-only",
+      mercurySubject: subject,
+      oidcSessionId: sessionId,
+      returnUrl: "/admin",
+    }),
+  };
+  const callbackController = new OidcController(
+    configStub,
+    oidcCallback,
+    {
+      issueForUser: async () => {
+        throw new Error("no app session for admin-only login");
+      },
+    },
+    cookies,
+    adminSessions,
+  );
+  const out = cookieRecorder();
+  await callbackController.callback(
+    { headers: { cookie: "budget-oidc-attempt=attempt-1" } },
+    out.response,
+    "code",
+    "state",
+  );
+  const adminCookie = out.calls.set.find((entry) => entry.name === "budget-admin-session");
+  assert.ok(adminCookie);
+
+  const service = {
+    activity: async () => ({ totals: { registeredUsers: 1, activeUsers: 1 }, daily: [] }),
+    accounts: async () => ({ date: null, accounts: [], nextCursor: null }),
+    accessLogs: async () => ({ logs: [], nextCursor: null }),
+    inactiveAccounts: async () => ({ generatedAt: "", inactiveDays: 30, cutoff: "", accounts: [], nextCursor: null }),
+    deleteInactiveAccount: async () => ({ deleted: true }),
+    presenceSummary: async () => ({ status: "ready" }),
+  };
+
+  class UsersProbeController {
+    me() {
+      return { id: "probe-user" };
+    }
+  }
+  Controller("users")(UsersProbeController);
+  Get("me")(
+    UsersProbeController.prototype,
+    "me",
+    Object.getOwnPropertyDescriptor(UsersProbeController.prototype, "me"),
+  );
+  UseGuards(AuthGuard("jwt"))(UsersProbeController);
+
+  class AdminSessionHttpTestModule {}
+  Module({
+    imports: [PassportModule.register({ defaultStrategy: "jwt" })],
+    controllers: [AdminController, UsersProbeController],
+    providers: [
+      { provide: AdminAuthService, useValue: adminAuth },
+      AdminGuard,
+      { provide: AdminService, useValue: service },
+      JwtStrategy,
+      { provide: ConfigService, useValue: configStub },
+      { provide: DataSource, useValue: db },
+      { provide: AuthCookieService, useValue: cookies },
+    ],
+  })(AdminSessionHttpTestModule);
+  const app = await NestFactory.create(AdminSessionHttpTestModule, { logger: false });
+  app.setGlobalPrefix("api");
+  await app.listen(0, "127.0.0.1");
+  t.after(() => app.close());
+  const base = await app.getUrl();
+  const cookieHeader = `budget-admin-session=${encodeURIComponent(adminCookie.value)}`;
+
+  const me = await fetch(`${base}/api/admin/me`, { headers: { cookie: cookieHeader } });
+  assert.equal(me.status, 200);
+  assert.deepEqual(await me.json(), {
+    admin: true,
+    userId: null,
+    mercurySubject: subject,
+    email: "admin@example.com",
+    name: "관리자",
+  });
+
+  // 일반 가계부 API는 관리자 전용 세션 쿠키만으로는 열리지 않는다.
+  const usersMe = await fetch(`${base}/api/users/me`, { headers: { cookie: cookieHeader } });
+  assert.equal(usersMe.status, 401);
+
+  // 관리자 세션 토큰을 Bearer 앱 토큰으로 복사해 넣어도 JwtStrategy가 거절한다.
+  const bearerReplay = await fetch(`${base}/api/users/me`, {
+    headers: { authorization: `Bearer ${adminCookie.value}` },
+  });
+  assert.equal(bearerReplay.status, 401);
+
+  const tampered = await fetch(`${base}/api/admin/me`, {
+    headers: { cookie: `budget-admin-session=${encodeURIComponent(adminCookie.value + "x")}` },
+  });
+  assert.equal(tampered.status, 401);
+
+  const anonymous = await fetch(`${base}/api/admin/me`);
+  assert.equal(anonymous.status, 401);
+
+  // 관리자 역할이 회수된 토큰이면 403으로 막힌다.
+  claims = { sub: subject, email: "admin@example.com", realm_access: { roles: ["mercury-user"] } };
+  const forbidden = await fetch(`${base}/api/admin/me`, { headers: { cookie: cookieHeader } });
+  assert.equal(forbidden.status, 403);
+  assert.equal((await forbidden.json()).email, "admin@example.com");
 });

@@ -13,6 +13,7 @@ import { AuthGuard } from "@nestjs/passport";
 import { IsEmail, IsString, MinLength } from "class-validator";
 import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
+import { AdminSessionService } from "./admin-session.service";
 import { AuthUser } from "./auth-user.decorator";
 import { AuthService } from "./auth.service";
 import { OidcService } from "./oidc.service";
@@ -39,6 +40,7 @@ export class OidcController {
     private readonly oidc: OidcService,
     private readonly auth: AuthService,
     private readonly cookies: AuthCookieService,
+    private readonly adminSessions: AdminSessionService,
   ) {
     const redirectUri = config.get<string>("OIDC_REDIRECT_URI");
     this.webOrigin = redirectUri
@@ -103,6 +105,21 @@ export class OidcController {
         state,
       );
       this.cookies.clearAttempt(response);
+      if (result.kind === "admin-only") {
+        // 로컬 가계부 계정과 연결하지 않은 관리자 전용 OIDC 세션.
+        // 일반 앱 세션 쿠키는 지우고 서명된 관리자 세션 쿠키만 발급해 /admin으로 돌려보낸다.
+        this.cookies.clearAppSession(response);
+        this.cookies.setAdminSession(
+          response,
+          await this.adminSessions.sign({
+            oidcSessionId: result.oidcSessionId,
+            mercurySubject: result.mercurySubject,
+          }),
+          this.adminSessions.maxAgeMs,
+        );
+        response.redirect(new URL(result.returnUrl, this.webOrigin).toString());
+        return;
+      }
       if (result.kind === "link-required") {
         this.cookies.setOidcSession(response, result.oidcSessionId, true);
         const linkUrl = new URL("/auth/link-account", this.webOrigin);
@@ -115,6 +132,7 @@ export class OidcController {
       const session = result.kind === "reactivated" ? result.appSession : await this.auth.issueForUser(result.userId);
       this.cookies.setOidcSession(response, result.oidcSessionId);
       this.cookies.clearDormant(response);
+      this.cookies.clearAdminSession(response);
       this.cookies.setAppSession(
         response,
         session.response.accessToken,
@@ -151,6 +169,7 @@ export class OidcController {
     const linked = await this.oidc.linkExisting(oidcSessionId, dto.password);
     const session = await this.auth.issueForUser(linked.userId);
     this.cookies.clearPending(response);
+    this.cookies.clearAdminSession(response);
     this.cookies.setOidcSession(response, oidcSessionId);
     this.cookies.setAppSession(
       response,

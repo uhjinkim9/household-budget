@@ -38,6 +38,26 @@ export class AuthCookieService {
     );
   }
 
+  /** 관리자 콘솔(/admin) 전용 세션 쿠키. 일반 앱 세션 쿠키와 분리되어 있다. */
+  setAdminSession(response: Response, token: string, maxAge: number) {
+    response.cookie(
+      "budget-admin-session",
+      token,
+      this.options("/api", maxAge),
+    );
+  }
+
+  clearAdminSession(response: Response) {
+    response.clearCookie("budget-admin-session", this.options("/api"));
+  }
+
+  /** 일반 앱 세션 쿠키만 지운다(관리자 전용 로그인으로 전환할 때 사용). */
+  clearAppSession(response: Response) {
+    response.clearCookie("budget-access-token", this.options("/api"));
+    response.clearCookie("budget-refresh-token", this.options("/api/auth"));
+    response.clearCookie("budget-oidc-session", this.options("/api/auth"));
+  }
+
   setOidcSession(response: Response, id: string, pending = false) {
     response.cookie(
       pending ? "budget-oidc-pending" : "budget-oidc-session",
@@ -67,6 +87,7 @@ export class AuthCookieService {
       ["budget-oidc-session", "/api/auth"],
       ["budget-oidc-pending", "/api/auth"],
       ["budget-oidc-attempt", "/api/auth"],
+      ["budget-admin-session", "/api"],
     ] as const) {
       response.clearCookie(name, this.options(path));
     }
