@@ -41,6 +41,8 @@ export function AdminDashboard({ me }: { me: AdminMe }) {
     else window.location.assign("/");
   }
 
+  const accountLabel = me.email ?? me.name ?? me.userId ?? "관리자";
+
   return (
     <main className={s.shell}>
       <header className={s.header}>
@@ -52,11 +54,8 @@ export function AdminDashboard({ me }: { me: AdminMe }) {
           </p>
         </div>
         <div className={s.accountBar}>
-          <span
-            className={s.accountPill}
-            title={me.email ?? me.name ?? me.userId}
-          >
-            {me.email ?? me.name ?? me.userId}
+          <span className={s.accountPill} title={accountLabel}>
+            {accountLabel}
           </span>
           <Link href="/" className={s.headerLink}>
             씀씀이표

@@ -204,7 +204,7 @@ function seed({ users = [], links = [] } = {}) {
   return store;
 }
 
-function makeService(store, claims = {}) {
+function makeService(store, claims = {}, roles = ["mercury-user"]) {
   const subject = claims.sub ?? SUB_NEW;
   const config = {
     get: (key, fallback) =>
@@ -247,7 +247,7 @@ function makeService(store, claims = {}) {
     iss: idClaims.iss,
     aud: ["account", "mercury-api"],
     exp: idClaims.exp,
-    realm_access: { roles: ["mercury-user"] },
+    realm_access: { roles },
   };
   service.exchangeCode = async () => tokens;
   service.verifyJwt = async (token, audience) =>
@@ -498,6 +498,138 @@ test("OIDC callback retries once when a concurrent callback wins the unique emai
   assert.equal(store.users.length, 1);
   assert.equal(store.links.length, 1);
   assert.equal(store.sessions.length, 1);
+});
+
+test("admin return with mercury-admin issues an admin-only session instead of 409 when the local link has another observed email", async () => {
+  const userId = randomUUID();
+  const linked = linkRow({
+    mercurySubject: SUB_LINKED,
+    userId,
+    observedEmail: "another@example.test",
+  });
+  const store = seed({ users: [userRow(userId)], links: [linked] });
+  const { service } = makeService(store, {}, ["mercury-user", "mercury-admin"]);
+
+  const result = await runCallback(service, store);
+
+  assert.equal(result.kind, "admin-only");
+  assert.equal(result.returnUrl, "/admin");
+  assert.equal(result.mercurySubject, SUB_NEW);
+  assert.equal(typeof result.oidcSessionId, "string");
+  // 로컬 계정과 기존 연결 행은 건드리지 않는다.
+  assert.equal(store.users.length, 1);
+  assert.equal(store.links.length, 1);
+  assert.equal(store.links[0].id, linked.id);
+  assert.equal(store.links[0].mercurySubject, SUB_LINKED);
+  assert.equal(store.links[0].observedEmail, "another@example.test");
+  assert.equal(store.links[0].status, "LINKED");
+  assert.equal(store.sessions.length, 1);
+  assert.equal(store.sessions[0].id, result.oidcSessionId);
+  assert.equal(store.sessions[0].mercurySubject, SUB_NEW);
+  assert.equal(store.sessions[0].userId, null);
+});
+
+test("admin return with mercury-admin bypasses a linked local account whose observedEmail is null", async () => {
+  const userId = randomUUID();
+  const linked = linkRow({ mercurySubject: SUB_LINKED, userId, observedEmail: null });
+  const store = seed({ users: [userRow(userId)], links: [linked] });
+  const { service } = makeService(store, {}, ["mercury-user", "mercury-admin"]);
+
+  const result = await runCallback(service, store);
+
+  assert.equal(result.kind, "admin-only");
+  assert.equal(store.links.length, 1);
+  assert.equal(store.links[0].observedEmail, null);
+  assert.equal(store.links[0].mercurySubject, SUB_LINKED);
+  assert.equal(store.sessions[0].userId, null);
+});
+
+test("admin return with mercury-admin does not create a pending link when a local email match needs link-account", async () => {
+  const userId = randomUUID();
+  const store = seed({ users: [userRow(userId)] });
+  const { service } = makeService(store, {}, ["mercury-user", "mercury-admin"]);
+
+  const result = await runCallback(service, store);
+
+  assert.equal(result.kind, "admin-only");
+  assert.equal(store.links.length, 0);
+  assert.equal(store.users.length, 1);
+  assert.equal(store.sessions.length, 1);
+  assert.equal(store.sessions[0].userId, null);
+});
+
+test("admin return with mercury-admin signs in through the local account when the link already resolves", async () => {
+  const userId = randomUUID();
+  const linked = linkRow({ mercurySubject: SUB_NEW, userId });
+  const store = seed({ users: [userRow(userId)], links: [linked] });
+  const { service } = makeService(store, {}, ["mercury-user", "mercury-admin"]);
+
+  const result = await runCallback(service, store);
+
+  assert.equal(result.kind, "authenticated");
+  assert.equal(result.userId, userId);
+  assert.equal(store.sessions[0].userId, userId);
+});
+
+test("admin return with mercury-admin creates an admin-only session when no verified email exists", async () => {
+  const store = seed({ users: [userRow(randomUUID())] });
+  const { service } = makeService(store, { email: "admin@example.test", email_verified: false }, ["mercury-admin"]);
+  store.links.push(linkRow({ mercurySubject: SUB_LINKED, userId: store.users[0].id, observedEmail: "other@example.test" }));
+
+  const result = await runCallback(service, store);
+
+  assert.equal(result.kind, "admin-only");
+  assert.equal(store.users.length, 1);
+  assert.equal(store.sessions.length, 1);
+  assert.equal(store.sessions[0].userId, null);
+});
+
+test("admin return with mercury-admin falls back to admin-only for a dormant linked local account", async () => {
+  const userId = randomUUID();
+  const user = { ...userRow(userId), accountStatus: "DORMANT" };
+  const linked = linkRow({ mercurySubject: SUB_NEW, userId });
+  const store = seed({ users: [user], links: [linked] });
+  const { service } = makeService(store, {}, ["mercury-admin"]);
+
+  const result = await runCallback(service, store);
+
+  assert.equal(result.kind, "admin-only");
+  assert.equal(store.links.length, 1);
+  assert.equal(store.links[0].mercurySubject, SUB_NEW);
+  assert.equal(store.sessions.length, 1);
+  assert.equal(store.sessions[0].userId, null);
+});
+
+test("normal return URL keeps the 409 rule even for mercury-admin", async () => {
+  const userId = randomUUID();
+  const linked = linkRow({ mercurySubject: SUB_LINKED, userId, observedEmail: "another@example.test" });
+  const store = seed({ users: [userRow(userId)], links: [linked] });
+  store.attempts[0].returnUrl = "/home";
+  const { service } = makeService(store, {}, ["mercury-user", "mercury-admin"]);
+
+  await assert.rejects(runCallback(service, store), { status: 409 });
+  assert.equal(store.sessions.length, 0);
+});
+
+test("admin return without mercury-admin keeps the 409 rule", async () => {
+  const userId = randomUUID();
+  const linked = linkRow({ mercurySubject: SUB_LINKED, userId, observedEmail: "another@example.test" });
+  const store = seed({ users: [userRow(userId)], links: [linked] });
+  const { service } = makeService(store, {}, ["mercury-user"]);
+
+  await assert.rejects(runCallback(service, store), { status: 409 });
+  assert.equal(store.sessions.length, 0);
+});
+
+test("look-alike admin return paths do not get the admin-only fallback", async () => {
+  const userId = randomUUID();
+  const linked = linkRow({ mercurySubject: SUB_LINKED, userId, observedEmail: null });
+  const store = seed({ users: [userRow(userId)], links: [linked] });
+  store.attempts[0].returnUrl = "/administrator";
+  const { service } = makeService(store, {}, ["mercury-admin"]);
+
+  await assert.rejects(runCallback(service, store), { status: 409 });
+  assert.equal(store.sessions.length, 0);
 });
 
 test("link-account completion is idempotent for an already linked subject", async () => {

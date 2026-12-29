@@ -2,6 +2,7 @@ import { Body, Controller, GoneException, HttpCode, Post, Req, Res } from "@nest
 import { IsEmail, IsString, IsTimeZone, MaxLength } from "class-validator";
 import type { Request, Response } from "express";
 import { AuthCookieService } from "./auth-cookie.service";
+import { AdminSessionService } from "./admin-session.service";
 import { OidcService } from "./oidc.service";
 import { AuthService } from "./auth.service";
 import { DormantAccountException } from "./require-active-user";
@@ -27,6 +28,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly cookies: AuthCookieService,
     private readonly oidc: OidcService,
+    private readonly adminSessions: AdminSessionService,
   ) {}
 
   @Post("register")
@@ -94,8 +96,15 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     await this.auth.logout(this.cookies.read(request, "budget-refresh-token"));
+    let oidcSessionId = this.cookies.read(request, "budget-oidc-session");
+    const adminToken = this.cookies.read(request, "budget-admin-session");
+    if (adminToken && this.adminSessions) {
+      // 관리자 전용 로그인은 앱 세션 대신 서명된 관리자 세션 쿠키만 가진다.
+      const adminSession = await this.adminSessions.verify(adminToken);
+      if (adminSession) oidcSessionId = adminSession.oidcSessionId;
+    }
     const logoutUrl = await this.oidc.logoutUrl(
-      this.cookies.read(request, "budget-oidc-session"),
+      oidcSessionId,
       resolvePublicUrl(
         "OIDC_POST_LOGOUT_REDIRECT_URI",
         process.env.OIDC_POST_LOGOUT_REDIRECT_URI,

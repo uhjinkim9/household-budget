@@ -17,6 +17,7 @@ import { OidcTokenCryptoService } from "./oidc-token-crypto.service";
 import { MercuryIdentityService } from "./mercury-identity.service";
 import { AuthService } from "./auth.service";
 import { JwtStrategy } from "./jwt.strategy";
+import { AdminSessionService } from "./admin-session.service";
 import { AccessHistoryModule } from "../access-history/access-history.module";
 
 @Module({
@@ -45,11 +46,12 @@ import { AccessHistoryModule } from "../access-history/access-history.module";
     AuthService,
     JwtStrategy,
     AuthCookieService,
+    AdminSessionService,
     OidcService,
     OidcTokenCryptoService,
     MercuryIdentityService,
   ],
   controllers: [AuthController, OidcController],
-  exports: [JwtModule, AuthCookieService, OidcService],
+  exports: [JwtModule, AuthCookieService, AdminSessionService, OidcService],
 })
 export class AuthModule {}

@@ -5,11 +5,16 @@ import { isUUID } from "class-validator";
 import type { Request } from "express";
 import { DataSource } from "typeorm";
 import { AuthCookieService } from "../auth/auth-cookie.service";
+import {
+  ADMIN_SESSION_COOKIE,
+  ADMIN_SESSION_TYPE,
+  AdminSessionService,
+} from "../auth/admin-session.service";
 import { hasMercuryAdminRole } from "../auth/admin-role";
 import { OidcService } from "../auth/oidc.service";
 
 export type AdminPrincipal = {
-  userId: string;
+  userId: string | null;
   mercurySubject: string | null;
   email: string | null;
   name: string | null;
@@ -33,6 +38,7 @@ export type AdminRequest = Request & {
 type AppTokenPayload = {
   sub?: unknown;
   sessionVersion?: unknown;
+  typ?: unknown;
 };
 
 type AdminUserRow = {
@@ -60,11 +66,16 @@ export class AdminAuthService {
     private readonly db: DataSource,
     private readonly cookies: AuthCookieService,
     private readonly oidc: OidcService,
+    private readonly adminSessions?: AdminSessionService,
   ) {
     this.jwtSecret = config.get<string>("JWT_SECRET") ?? "dev-only-secret";
   }
 
   async resolve(request: AdminRequest): Promise<AdminAccess> {
+    // 로컬 가계부 계정과 연결하지 않은 관리자 전용 세션(/admin 복귀 로그인)을 먼저 확인한다.
+    const adminOnly = await this.resolveAdminOnly(request);
+    if (adminOnly) return adminOnly;
+
     const token = this.readAppToken(request);
     if (!token) return { authenticated: false, admin: false };
     let payload: AppTokenPayload;
@@ -75,7 +86,11 @@ export class AdminAuthService {
     } catch {
       return { authenticated: false, admin: false };
     }
-    if (typeof payload.sub !== "string" || !isUUID(payload.sub)) {
+    if (
+      payload.typ === ADMIN_SESSION_TYPE ||
+      typeof payload.sub !== "string" ||
+      !isUUID(payload.sub)
+    ) {
       return { authenticated: false, admin: false };
     }
     const [user] = await this.db.query<AdminUserRow[]>(
@@ -112,6 +127,41 @@ export class AdminAuthService {
         mercurySubject: adminAccess.mercurySubject,
       },
       accessToken: adminAccess.accessToken,
+    };
+  }
+
+  /**
+   * 서명된 관리자 전용 세션 쿠키(budget-admin-session)를 확인한다.
+   * 쿠키는 OIDC 세션 id만 가리키고, 실제 관리자 권한은 그 세션의 Keycloak Access Token을
+   * JWKS·issuer·audience(mercury-api)·만료 검증한 뒤 realm_access.roles로 판정한다.
+   */
+  private async resolveAdminOnly(
+    request: AdminRequest,
+  ): Promise<AdminAccess | null> {
+    if (!this.adminSessions) return null;
+    const token = this.cookies.read(request, ADMIN_SESSION_COOKIE);
+    if (!token) return null;
+    const claim = await this.adminSessions.verify(token);
+    if (!claim) return null;
+    const access = await this.oidc.adminSessionAccess?.(
+      claim.oidcSessionId,
+      claim.mercurySubject,
+    );
+    if (!access) return null;
+    const principal: AdminPrincipal = {
+      userId: null,
+      mercurySubject: access.mercurySubject,
+      email: access.claims.email ?? null,
+      name: access.claims.name ?? access.claims.preferred_username ?? null,
+    };
+    if (!hasMercuryAdminRole(access.claims)) {
+      return { authenticated: true, admin: false, principal };
+    }
+    return {
+      authenticated: true,
+      admin: true,
+      principal,
+      accessToken: access.accessToken,
     };
   }
 

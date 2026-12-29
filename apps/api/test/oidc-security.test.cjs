@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   createPkceChallenge,
   hasAudience,
+  isAdminReturnUrl,
   safeAppReturnUrl,
 } = require("../dist/auth/oidc-security.js");
 
@@ -20,6 +21,21 @@ test("return URL only accepts an application-relative path", () => {
   assert.equal(safeAppReturnUrl("/admin"), "/admin");
   assert.equal(safeAppReturnUrl("https://evil.example"), "/home");
   assert.equal(safeAppReturnUrl("//evil.example"), "/home");
+});
+
+test("only /admin and its subpaths count as admin return URLs", () => {
+  assert.equal(isAdminReturnUrl("/admin"), true);
+  assert.equal(isAdminReturnUrl("/admin/"), true);
+  assert.equal(isAdminReturnUrl("/admin?tab=accounts"), true);
+  assert.equal(isAdminReturnUrl("/admin#section"), true);
+  assert.equal(isAdminReturnUrl("/admin/users"), true);
+  assert.equal(isAdminReturnUrl("/administrator"), false);
+  assert.equal(isAdminReturnUrl("/admin-tools"), false);
+  assert.equal(isAdminReturnUrl("/home"), false);
+  assert.equal(isAdminReturnUrl("https://evil.example/admin"), false);
+  assert.equal(isAdminReturnUrl("//evil.example/admin"), false);
+  assert.equal(isAdminReturnUrl(""), false);
+  assert.equal(isAdminReturnUrl(undefined), false);
 });
 
 test("audience accepts string and array claims", () => {

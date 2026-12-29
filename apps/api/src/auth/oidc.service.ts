@@ -20,7 +20,11 @@ import type { JsonWebKey as CryptoJsonWebKey } from "crypto";
 import { DataSource, LessThan, Repository, type EntityManager } from "typeorm";
 import { OidcLoginAttempt } from "../entities/oidc-login-attempt.entity";
 import { OidcSession } from "../entities/oidc-session.entity";
-import { requireActiveUser } from "./require-active-user";
+import {
+  DormantAccountException,
+  requireActiveUser,
+} from "./require-active-user";
+import { hasMercuryAdminRole } from "./admin-role";
 import { AuthService } from "./auth.service";
 import { RefreshSession } from "../entities/refresh-session.entity";
 import {
@@ -35,6 +39,7 @@ import { OidcTokenCryptoService } from "./oidc-token-crypto.service";
 import {
   createPkceChallenge,
   hasAudience,
+  isAdminReturnUrl,
   safeAppReturnUrl,
 } from "./oidc-security";
 
@@ -57,6 +62,7 @@ export interface OidcClaims {
   email?: string;
   email_verified?: boolean;
   name?: string;
+  preferred_username?: string;
   realm_access?: { roles?: string[] };
 }
 
@@ -215,16 +221,30 @@ export class OidcService {
       });
     }
     const email = idClaims.email?.trim().toLowerCase() ?? null;
+    // /admin으로 돌아가는 로그인이면서 검증된 mercury-admin이면, 로컬 가계부 계정
+    // 연결(user_identity_links)이 충돌하거나 미완성 상태여도 관리자 전용 세션으로
+    // 로그인을 허용한다. 로컬 계정 병합·이메일 소유권 규칙은 그대로 둔다.
+    const allowAdminOnly =
+      attempt.purpose === "login" &&
+      isAdminReturnUrl(attempt.returnUrl) &&
+      hasMercuryAdminRole(accessClaims);
     const preLink = await this.links.findOneBy({ mercurySubject: idClaims.sub });
     const preLinkedUserId = preLink?.status === IdentityLinkStatus.LINKED ? preLink.userId : null;
     const preExisting = !preLinkedUserId && email
       ? await this.users.findOneBy({ email })
       : null;
     const preLocalUserId = preLinkedUserId ?? preExisting?.id;
-    if (preLocalUserId) await requireActiveUser(this.dataSource.manager, preLocalUserId);
+    if (preLocalUserId && !allowAdminOnly) {
+      await requireActiveUser(this.dataSource.manager, preLocalUserId);
+    }
     await this.identity.sync(tokens.access_token);
 
-    const outcome = await this.completeLogin(tokens, idClaims, email);
+    const outcome = await this.completeLogin(
+      tokens,
+      idClaims,
+      email,
+      allowAdminOnly,
+    );
     return { ...outcome, returnUrl: attempt.returnUrl };
   }
 
@@ -237,22 +257,53 @@ export class OidcService {
     tokens: TokenResponse,
     idClaims: OidcClaims,
     email: string | null,
+    allowAdminOnly = false,
   ) {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await this.dataSource.transaction((manager) =>
-          this.resolveLogin(manager, tokens, idClaims, email),
+        const outcome = await this.dataSource.transaction((manager) =>
+          this.resolveLogin(manager, tokens, idClaims, email, allowAdminOnly),
         );
+        // 로컬 계정 연결 대신 관리자 전용 세션으로 돌아가는 신호(null)거나
+        // link-required로 끝나야 할 요청이면 관리자 세션만 발급한다.
+        return outcome ?? (await this.issueAdminOnlySession(tokens, idClaims));
       } catch (error) {
         if (this.isUniqueViolation(error)) {
           if (attempt === 0) continue;
+          if (allowAdminOnly)
+            return this.issueAdminOnlySession(tokens, idClaims);
           throw new ConflictException(
             "계정 연결 정보가 동시에 변경되었습니다. 잠시 후 다시 로그인해 주세요.",
           );
         }
+        if (
+          allowAdminOnly &&
+          (error instanceof ConflictException ||
+            error instanceof DormantAccountException)
+        ) {
+          return this.issueAdminOnlySession(tokens, idClaims);
+        }
         throw error;
       }
     }
+  }
+
+  /**
+   * 로컬 가계부 계정과 연결하지 않는 관리자 콘솔 전용 OIDC 세션.
+   * userId가 null이라 일반 앱 세션·API(/api/users/me 등)로는 쓸 수 없다.
+   */
+  private async issueAdminOnlySession(
+    tokens: TokenResponse,
+    idClaims: OidcClaims,
+  ) {
+    const oidcSession = await this.dataSource.transaction((manager) =>
+      this.storeSession(manager, tokens, idClaims.sub, null),
+    );
+    return {
+      kind: "admin-only" as const,
+      mercurySubject: idClaims.sub,
+      oidcSessionId: oidcSession.id,
+    };
   }
 
   private isUniqueViolation(error: unknown) {
@@ -266,6 +317,7 @@ export class OidcService {
     tokens: TokenResponse,
     idClaims: OidcClaims,
     email: string | null,
+    allowAdminOnly = false,
   ) {
     const subject = idClaims.sub;
     let subjectLink = await manager.findOneBy(UserIdentityLink, { mercurySubject: subject });
@@ -303,6 +355,9 @@ export class OidcService {
             email !== null &&
             occupied.observedEmail?.trim().toLowerCase() === email;
           if (!sameVerifiedEmail) {
+            // /admin 복귀 로그인의 mercury-admin은 로컬 가계부 계정을 바꾸지 않고
+            // 관리자 전용 세션으로만 로그인한다.
+            if (allowAdminOnly) return null;
             throw new ConflictException(
               "이미 다른 Mercury 계정에 연결된 씀씀이표 계정입니다. 기존에 연결된 Mercury 계정으로 로그인해 주세요.",
             );
@@ -323,10 +378,14 @@ export class OidcService {
             oidcSessionId: oidcSession.id,
           };
         }
+        if (allowAdminOnly) return null;
         // 아직 소유권이 확인되지 않은 연결(PENDING·FAILED 등)만 현재 중앙 계정으로 다시 귀속한다.
         if (pendingLink) await manager.delete(UserIdentityLink, pendingLink.id);
         pendingLink = occupied;
       }
+      // 같은 이메일의 로컬 계정이 있지만 연결이 없어 link-required가 될 요청도
+      // 관리자 콘솔 복귀라면 로컬 연결 행을 만들지 않고 관리자 전용 세션으로 보낸다.
+      if (allowAdminOnly) return null;
       pendingLink ??= manager.create(UserIdentityLink, { mercurySubject: subject });
       Object.assign(pendingLink, {
         mercurySubject: subject,
@@ -346,10 +405,12 @@ export class OidcService {
       };
     }
 
-    if (!email || idClaims.email_verified !== true)
+    if (!email || idClaims.email_verified !== true) {
+      if (allowAdminOnly) return null;
       throw new BadRequestException(
         "검증된 이메일이 없는 중앙 계정은 신규 가입할 수 없습니다.",
       );
+    }
     const user = await manager.save(
       User,
       manager.create(User, {
@@ -581,11 +642,44 @@ export class OidcService {
     accessToken: string;
     claims: OidcClaims;
   } | null> {
-    let session = await this.sessions.findOne({
+    const session = await this.sessions.findOne({
       where: { userId },
       order: { createdAt: "DESC" },
     });
     if (!session) return null;
+    return this.resolveAdminAccess(session);
+  }
+
+  /**
+   * 로컬 사용자와 연결되지 않은 관리자 전용 OIDC 세션(userId = null)을 확인한다.
+   * 로컬 계정에 연결된 세션은 앱 세션 경로로만 쓰도록 여기서는 받지 않는다.
+   */
+  async adminSessionAccess(
+    oidcSessionId: string,
+    expectedSubject: string,
+  ): Promise<{
+    mercurySubject: string;
+    accessToken: string;
+    claims: OidcClaims;
+  } | null> {
+    if (!isUUID(oidcSessionId)) return null;
+    const session = await this.sessions.findOneBy({ id: oidcSessionId });
+    if (
+      !session ||
+      session.userId !== null ||
+      session.mercurySubject !== expectedSubject
+    ) {
+      return null;
+    }
+    return this.resolveAdminAccess(session);
+  }
+
+  private async resolveAdminAccess(session: OidcSession): Promise<{
+    mercurySubject: string;
+    accessToken: string;
+    claims: OidcClaims;
+  } | null> {
+    let current = session;
     const verify = async (candidate: OidcSession) => {
       const accessToken = this.crypto.decrypt(candidate.accessTokenEncrypted);
       const claims = await this.verifyJwt(accessToken, "mercury-api");
@@ -598,21 +692,21 @@ export class OidcService {
         claims,
       };
     };
-    if (session.expiresAt.getTime() <= Date.now() + 30_000) {
+    if (current.expiresAt.getTime() <= Date.now() + 30_000) {
       try {
-        session = await this.refreshSession(session);
+        current = await this.refreshSession(current);
       } catch {
         return null;
       }
     }
     try {
-      return await verify(session);
+      return await verify(current);
     } catch {
       // 만료 직전이거나 방금 회전된 토큰이면 한 번만 다시 갱신해 본다.
-      if (!session.refreshTokenEncrypted) return null;
+      if (!current.refreshTokenEncrypted) return null;
       try {
-        session = await this.refreshSession(session);
-        return await verify(session);
+        current = await this.refreshSession(current);
+        return await verify(current);
       } catch {
         return null;
       }

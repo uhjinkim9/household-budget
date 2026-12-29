@@ -22,8 +22,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(request: Request, payload: { sub: string; email: string; sessionVersion?: number }) {
-    if (!isUUID(payload.sub)) throw inactiveAccountError();
+  async validate(request: Request, payload: { sub: string; email: string; sessionVersion?: number; typ?: string }) {
+    // 관리자 전용 세션 토큰은 일반 가계부 API에 절대 쓸 수 없다.
+    if (payload.typ === "admin-session" || !isUUID(payload.sub)) throw inactiveAccountError();
     const user = await requireActiveUser(this.db.manager, payload.sub).catch((error: unknown) => {
       if (error instanceof DormantAccountException && request.res) this.cookies.setDormant(request.res);
       throw error;
