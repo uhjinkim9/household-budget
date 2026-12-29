@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
+import { ApiKeyModule } from "../api-keys/api-key.module";
 import { DiscordWebhook } from "../entities/discord-webhook.entity";
 import { CardPaymentNotification } from "../entities/card-payment-notification.entity";
 import { FixedExpenseNotification } from "../entities/fixed-expense-notification.entity";
@@ -29,6 +30,7 @@ import { LoanPaymentReminderScheduler } from "./loan-payment-reminder.scheduler"
       Transaction,
       TransactionFoodItem,
     ]),
+    ApiKeyModule,
     WorkspaceModule,
     HolidayModule,
   ],
