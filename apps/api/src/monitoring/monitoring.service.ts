@@ -11,6 +11,13 @@ interface UsageRow {
   daily: { date: string; activeUsers: number; newUsers: number }[];
 }
 
+export type AccountProfileRow = {
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  createdAt: string | Date;
+};
+
 @Injectable()
 export class MonitoringService {
   constructor(private readonly database: DataSource) {}
@@ -67,6 +74,24 @@ export class MonitoringService {
     };
   }
 
+
+  /**
+   * 관리자 콘솔이 계정 ID(Keycloak sub) 목록에 이메일·표시 이름·연결일을 붙일 때 사용한다.
+   * 기존 Curation용 응답 형식은 바꾸지 않는다.
+   */
+  async profiles(ids: string[]): Promise<AccountProfileRow[]> {
+    const unique = [...new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0))];
+    if (!unique.length) return [];
+    return this.database.query<AccountProfileRow[]>(
+      `SELECT l.mercury_subject AS id, u.email, u.name AS "displayName",
+              COALESCE(l.linked_at, l.created_at) AS "createdAt"
+         FROM user_identity_links l
+         JOIN users u ON u.id = l.user_id
+        WHERE l.status = 'LINKED' AND l.linked_at IS NOT NULL
+          AND l.mercury_subject = ANY($1::text[])`,
+      [unique],
+    );
+  }
 
   async accounts(after?: string, date?: string) {
     const rows: { id: string }[] = date
@@ -162,10 +187,15 @@ export class MonitoringService {
 
   async deleteInactiveAccount(id: string, email: string) {
     return this.database.transaction(async (manager) => {
+      // 조회 목록의 id는 Keycloak sub이고, 예전 Curation 수동 삭제는 로컬 연결 ID를 썼다.
+      // 두 식별자를 모두 받아 기존 호환을 유지하면서 이메일 일치와 비활성 조건을 다시 검증한다.
       const [account] = await manager.query(
-        `SELECT u.id FROM users u
+        `SELECT u.id, l.id AS "linkId" FROM users u
          JOIN user_identity_links l ON l.user_id = u.id
-         WHERE l.id = $1 AND u.email = $2 AND l.status = 'LINKED' AND l.linked_at IS NOT NULL
+         WHERE (l.id = $1::uuid OR l.mercury_subject = $1)
+           AND u.email = $2 AND l.status = 'LINKED' AND l.linked_at IS NOT NULL
+         ORDER BY (l.id = $1::uuid) DESC
+         LIMIT 1
          FOR UPDATE OF u, l`,
         [id, email],
       );
@@ -177,7 +207,7 @@ export class MonitoringService {
          FROM user_identity_links l
          JOIN users u ON u.id = l.user_id
          WHERE l.id = $1`,
-        [id, INACTIVE_DAYS],
+        [account.linkId, INACTIVE_DAYS],
       );
       if (!eligibility?.eligible) throw new ConflictException("Account is no longer inactive");
 
@@ -191,7 +221,7 @@ export class MonitoringService {
       await manager.query("DELETE FROM refresh_sessions WHERE user_id = $1", [account.id]);
       await manager.query("DELETE FROM oidc_sessions WHERE user_id = $1", [account.id]);
       await manager.query("DELETE FROM workspace_members WHERE user_id = $1", [account.id]);
-      await manager.query("DELETE FROM user_identity_links WHERE id = $1", [id]);
+      await manager.query("DELETE FROM user_identity_links WHERE id = $1", [account.linkId]);
       await manager.query("DELETE FROM users WHERE id = $1", [account.id]);
       return { deleted: true };
     });

@@ -49,6 +49,8 @@ export class OidcController {
   @Get("oidc/login")
   async login(
     @Query("returnUrl") returnUrl: string | undefined,
+    @Query("returnTo") returnTo: string | undefined,
+    @Query("prompt") prompt: string | undefined,
     @Req() request: Request,
     @Res() response: Response,
   ) {
@@ -56,7 +58,13 @@ export class OidcController {
       response.redirect(`${this.webOrigin}/profile?dormant=1`);
       return;
     }
-    const login = await this.oidc.begin(returnUrl);
+    // 기존 앱은 returnUrl을 쓰고, /admin 관리자 콘솔은 returnTo=/admin으로 복귀한다.
+    const login = await this.oidc.begin(
+      returnTo ?? returnUrl,
+      "login",
+      "login",
+      prompt === "login",
+    );
     this.cookies.setAttempt(response, login.attemptId);
     response.redirect(login.url);
   }

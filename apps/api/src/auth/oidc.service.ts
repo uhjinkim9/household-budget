@@ -46,7 +46,7 @@ interface Discovery {
   end_session_endpoint?: string;
 }
 
-interface OidcClaims {
+export interface OidcClaims {
   sub: string;
   nbf?: number;
   iss: string;
@@ -104,6 +104,7 @@ export class OidcService {
     returnUrl = "/home",
     screen: "login" | "register" = "login",
     purpose: OidcLoginAttempt["purpose"] = "login",
+    forceLogin = false,
   ) {
     this.assertConfigured();
     await this.attempts.delete({ expiresAt: LessThan(new Date()) });
@@ -138,6 +139,9 @@ export class OidcService {
     if (purpose === "reactivate") {
       url.searchParams.set("prompt", "login");
       url.searchParams.set("max_age", "0");
+    } else if (forceLogin) {
+      // 관리자 콘솔에서 일반 계정 세션을 관리자 계정으로 바꿀 때 Keycloak 로그인 화면을 강제한다.
+      url.searchParams.set("prompt", "login");
     }
     return { attemptId: attempt.id, url: url.toString() };
   }
@@ -455,6 +459,56 @@ export class OidcService {
       post_logout_redirect_uri: postLogoutRedirectUri,
     }).toString();
     return url.toString();
+  }
+
+  /**
+   * 씀씀이표 관리자 콘솔 접근에 쓸 Keycloak Access Token을 확인한다.
+   * 로그인된 로컬 사용자의 최신 OIDC 세션에서 암호화된 Access Token을 꺼내
+   * Keycloak JWKS(OIDC_ISSUER)로 서명·발급자·audience(mercury-api)·만료를
+   * 검증한다. 만료가 임박했으면 Refresh Token으로 한 번 갱신한다.
+   * 역할 판정은 호출한 쪽에서 realm_access.roles로 한다.
+   */
+  async adminAccess(userId: string): Promise<{
+    mercurySubject: string;
+    accessToken: string;
+    claims: OidcClaims;
+  } | null> {
+    let session = await this.sessions.findOne({
+      where: { userId },
+      order: { createdAt: "DESC" },
+    });
+    if (!session) return null;
+    const verify = async (candidate: OidcSession) => {
+      const accessToken = this.crypto.decrypt(candidate.accessTokenEncrypted);
+      const claims = await this.verifyJwt(accessToken, "mercury-api");
+      if (claims.sub !== candidate.mercurySubject) {
+        throw new UnauthorizedException("OIDC 토큰 사용자 식별자가 일치하지 않습니다.");
+      }
+      return {
+        mercurySubject: candidate.mercurySubject,
+        accessToken,
+        claims,
+      };
+    };
+    if (session.expiresAt.getTime() <= Date.now() + 30_000) {
+      try {
+        session = await this.refreshSession(session);
+      } catch {
+        return null;
+      }
+    }
+    try {
+      return await verify(session);
+    } catch {
+      // 만료 직전이거나 방금 회전된 토큰이면 한 번만 다시 갱신해 본다.
+      if (!session.refreshTokenEncrypted) return null;
+      try {
+        session = await this.refreshSession(session);
+        return await verify(session);
+      } catch {
+        return null;
+      }
+    }
   }
 
   async presence(id: string, userId: string, timeZone: string) {
