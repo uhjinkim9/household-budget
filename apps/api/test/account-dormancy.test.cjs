@@ -18,14 +18,13 @@ const { AccountDormancyController } = require("../dist/access-history/account-do
 const { AuthService } = require("../dist/auth/auth.service");
 const { JwtStrategy } = require("../dist/auth/jwt.strategy");
 const { OidcService } = require("../dist/auth/oidc.service");
-const { MonitoringService } = require("../dist/monitoring/monitoring.service");
-const { MonitoringController } = require("../dist/monitoring/monitoring.controller");
-const { MonitoringGuard } = require("../dist/monitoring/monitoring.guard");
+const { AdminService } = require("../dist/admin/admin.service");
+const { AdminController } = require("../dist/admin/admin.controller");
 
 const url = process.env.DORMANCY_TEST_DATABASE_URL;
 const day = 86_400_000;
 
-test("internal cron and monitoring enforce their own credentials", async () => {
+test("internal cron enforces its own credential", async () => {
   const service = { transitionInactiveAccounts: async () => 5 };
   const cron = (settings) => new AccountDormancyController(new ConfigService(settings), service);
   const enabled = cron({ INTERNAL_CRON_TOKEN: "cron-key", DORMANCY_ENABLED: "true" });
@@ -34,13 +33,6 @@ test("internal cron and monitoring enforce their own credentials", async () => {
   await assert.rejects(cron({}).run("cron-key"), { status: 503 });
   assert.deepEqual(await cron({ INTERNAL_CRON_TOKEN: "cron-key" }).run("cron-key"), { enabled: false, transitioned: 0 });
   assert.deepEqual(await enabled.run("cron-key"), { enabled: true, transitioned: 5 });
-
-  const guard = (key) => new MonitoringGuard(new ConfigService({ MERCURY_CURATION_MONITORING_API_KEY: key }));
-  const request = (key) => ({ switchToHttp: () => ({ getRequest: () => ({ headers: { "x-mercury-curation-key": key } }) }) });
-  assert.throws(() => guard(undefined).canActivate(request("monitor-key")), { status: 503 });
-  assert.throws(() => guard("monitor-key").canActivate(request()), { status: 401 });
-  assert.throws(() => guard("monitor-key").canActivate(request("cron-key")), { status: 401 });
-  assert.equal(guard("monitor-key").canActivate(request("monitor-key")), true);
 });
 
 test("local dormancy on PostgreSQL", { skip: !url, timeout: 30_000 }, async (t) => {
@@ -214,22 +206,23 @@ test("local dormancy on PostgreSQL", { skip: !url, timeout: 30_000 }, async (t) 
   assert.deepEqual(roles.map(({ role }) => role), ["MEMBER", "OWNER"]);
 
   await db.query("DELETE FROM user_access_logs");
-  const monitoring = new MonitoringService(db);
-  const year = await monitoring.inactiveAccounts(undefined, 365);
+  const admin = new AdminService(db, config);
+  const year = await admin.inactiveAccounts(365);
   const dormant = year.accounts.find(({ id }) => id === owner.id);
   assert.equal(dormant.status, "DORMANT");
+  assert.equal(dormant.email, owner.email);
   assert.equal(new Date(dormant.lastAccessedAt).toISOString(), cutoff.toISOString());
-  assert.deepEqual(Object.keys(dormant).sort(), ["dormantAt", "id", "inactiveForDays", "lastAccessedAt", "status"]);
+  assert.deepEqual(Object.keys(dormant).sort(), ["dormantAt", "displayName", "email", "id", "inactiveForDays", "lastAccessedAt", "status"]);
   assert.ok(!year.accounts.some(({ id }) => id === missing.id));
-  const defaultPage = await monitoring.inactiveAccounts();
+  const defaultPage = await admin.inactiveAccounts();
   assert.equal(defaultPage.inactiveDays, 30);
   assert.ok(defaultPage.accounts.some(({ id }) => id === deletable.id));
   assert.ok(!defaultPage.accounts.some(({ id }) => id === concurrent.id));
-  const controller = new MonitoringController(monitoring);
-  assert.throws(() => controller.inactiveAccounts(undefined, "366"), { status: 400 });
-  await assert.rejects(controller.inactiveAccounts("wrong", "365"), { status: 400 });
-  await assert.rejects(monitoring.deleteInactiveAccount(owner.link, owner.email), { status: 409 });
-  assert.deepEqual(await monitoring.deleteInactiveAccount(deletable.link, deletable.email), { deleted: true });
+  const controller = new AdminController(admin);
+  assert.throws(() => controller.inactive("366"), { status: 400 });
+  await assert.rejects(controller.inactive("365", "wrong"), { status: 400 });
+  await assert.rejects(admin.deleteInactiveAccount(owner.link, owner.email), { status: 409 });
+  assert.deepEqual(await admin.deleteInactiveAccount(deletable.link, deletable.email), { deleted: true });
 
   await db.query(`
     WITH added AS (
@@ -240,10 +233,10 @@ test("local dormancy on PostgreSQL", { skip: !url, timeout: 30_000 }, async (t) 
     INSERT INTO user_identity_links
     SELECT gen_random_uuid(), id, 'LINKED', now() - interval '400 days', id::text FROM added
   `);
-  const first = await monitoring.inactiveAccounts();
+  const first = await admin.inactiveAccounts();
   assert.equal(first.accounts.length, 50);
   assert.match(first.nextCursor, /^[A-Za-z0-9_-]+$/);
-  const second = await controller.inactiveAccounts(first.nextCursor);
+  const second = await controller.inactive(undefined, first.nextCursor);
   assert.equal(second.accounts.length, 2);
   assert.equal(second.nextCursor, null);
   assert.equal(new Set([...first.accounts, ...second.accounts].map(({ id }) => id)).size, 52);

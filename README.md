@@ -127,7 +127,7 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 - **조회 화면**: 운영 현황(최근 5분 Mercury 실시간 활동·최근 30일 요약), 사용자 활성도, 가입한 통합 계정, 사용자 접속 기록, 30일 이상 미접속 계정(휴면 상태 포함).
 - **실시간 활동**: 관리자 본인의 Keycloak Access Token으로 Mercury Identity의 `/v1/admin/presence/summary`를 조회하므로 별도의 계정 연결이나 API 키가 필요 없습니다.
 - **비활성 계정 삭제**: 30일 이상 미접속 계정은 관리자 대시보드에서만 삭제합니다. 이메일을 그대로 입력하는 확인 모달과 `X-Mercury-Admin-Action: delete-inactive-account` 헤더를 요구하고, 서버가 `mercury-admin` 권한·이메일 일치·30일 이상 비활성·소유한 가계 없음(`OWNER` 아님)을 트랜잭션 안에서 다시 검증한 뒤 씀씀이표 계정과 로컬 세션을 삭제합니다. Mercury 통합 계정은 유지됩니다.
-- **호환성**: 예전 Curation Space가 사용하던 `/monitoring/v1/*` 공유 키 API와 API 키 발급 경로는 Curation Space가 내려가기 전까지 그대로 유지합니다. `/admin`에는 API 키 발급 UI를 두지 않습니다.
+- **외부 모니터링 API 없음**: 예전 Curation Space에 사용 지표를 제공하던 `/monitoring/v1/*` 공유 키 API와 `MERCURY_CURATION_MONITORING_API_KEY`는 제거했습니다. 사용 현황 조회와 비활성 계정 삭제는 `/api/admin/*`(Keycloak `mercury-admin`)로만 가능합니다.
 - **캐시**: `/admin` 문서와 `/api/admin/*` 응답은 `Cache-Control: no-store`로 제공합니다. 씀씀이표 웹에는 서비스워커가 등록되지 않아 PWA 캐시가 관리자 경로를 가로채지 않습니다.
 - **환경변수**: 새로 추가해야 하는 환경변수는 없습니다. 기존 `household-budget-oidc` Secret의 `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_REDIRECT_URI`와 `MERCURY_IDENTITY_API_URL`을 그대로 사용합니다.
 
@@ -217,12 +217,7 @@ Helm의 휴면 CronJob은 기본 매일 오전 3시 15분(KST)에 내부 API Ser
 
 휴면이 감지되면 프로필에 안내가 표시됩니다. `GET /auth/dormant/reactivate?returnTo=/profile`에서 시작한 별도 OIDC 시도만 새 인증 시각과 기존 Keycloak 연결을 검증하고 로컬 휴면 상태를 해제할 수 있습니다. 새 앱 세션은 휴면 해제와 함께 저장되며, 이전 앱 토큰은 해제 후에도 무효입니다.
 
-큐레이션 서버는 기존 서비스 간 인증으로 조회합니다.
-
-```http
-GET /monitoring/v1/inactive-accounts?days=365
-X-Mercury-Curation-Key: <shared-secret>
-```
+미접속 계정 목록과 삭제는 관리자 콘솔의 `/api/admin/metrics/inactive`·`/api/admin/metrics/inactive/delete`로만 조회·처리합니다. 외부 서비스에 공유 키로 제공하던 `/monitoring/v1/*` API는 제거했습니다.
 
 ```json
 {
@@ -232,6 +227,8 @@ X-Mercury-Curation-Key: <shared-secret>
   "accounts": [
     {
       "id": "<keycloak-sub>",
+      "email": "someone@example.com",
+      "displayName": "누군가",
       "lastAccessedAt": "2025-12-09T08:30:00.000000Z",
       "inactiveForDays": 365,
       "status": "DORMANT",
@@ -244,7 +241,7 @@ X-Mercury-Curation-Key: <shared-secret>
 
 - `days`는 1~365이며 기본은 30입니다. 페이지당 최대 50건이고 `nextCursor`를 다음 요청의 `after`로 전달합니다. 행의 `id`는 Keycloak `sub`입니다.
 - 실제 접속 기록이 있는 계정만 조회합니다. `ACTIVE` 계정의 `dormantAt`은 `null`입니다. 조회에서는 계정 상태를 변경하지 않습니다.
-- 수동 삭제 API(`POST /monitoring/v1/inactive-accounts/delete`)는 기존처럼 별도 삭제 키와 확인 이메일을 요구하며, 로컬 연결 ID와 조회 응답의 Keycloak `sub`(`id`)를 모두 받습니다. 관리자 콘솔은 공유 키 없이 `POST /api/admin/metrics/inactive/delete`를 사용합니다.
+- 삭제(`POST /api/admin/metrics/inactive/delete`)는 `mercury-admin` 관리자 세션과 `X-Mercury-Admin-Action: delete-inactive-account` 헤더, 확인 이메일을 요구하며, 로컬 연결 ID와 조회 응답의 Keycloak `sub`(`id`)를 모두 받습니다.
 
 PostgreSQL 통합 테스트는 API 빌드 후 격리된 테스트 DB의 URL을 `DORMANCY_TEST_DATABASE_URL`에 지정하고 `node --test apps/api/test/account-dormancy.test.cjs`로 실행합니다.
 

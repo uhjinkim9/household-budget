@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Between, Repository } from "typeorm";
 import { DailyNote } from "../entities/daily-note.entity";
-import { recordActivity } from "../monitoring/record-activity";
+import { recordActivity } from "../admin/record-activity";
 
 @Injectable()
 export class DailyNoteService {

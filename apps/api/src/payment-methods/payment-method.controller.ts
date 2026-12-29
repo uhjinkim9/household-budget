@@ -15,7 +15,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { AuthUser } from "../auth/auth-user.decorator";
 import { WorkspaceAccessService } from "../workspaces/workspace-access.service";
-import { recordActivity } from "../monitoring/record-activity";
+import { recordActivity } from "../admin/record-activity";
 import {
   PaymentMethod,
   PaymentMethodType,

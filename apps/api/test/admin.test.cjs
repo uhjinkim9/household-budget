@@ -21,7 +21,6 @@ const { AuthCookieService } = require("../dist/auth/auth-cookie.service.js");
 const { OidcController } = require("../dist/auth/oidc.controller.js");
 const { AuthController } = require("../dist/auth/auth.controller.js");
 const { JwtStrategy } = require("../dist/auth/jwt.strategy.js");
-const { MonitoringService } = require("../dist/monitoring/monitoring.service.js");
 const { HEADERS_METADATA } = require("@nestjs/common/constants");
 const { Controller, Get, Module, UseGuards } = require("@nestjs/common");
 const { ConfigService } = require("@nestjs/config");
@@ -54,7 +53,7 @@ test("only the Keycloak realm role mercury-admin opens the admin console", () =>
   assert.equal(hasMercuryAdminRole(null), false);
 });
 
-test("admin query parameters keep the curation limits", () => {
+test("admin query parameters keep the query limits", () => {
   assert.equal(parseAdminDays(undefined), 30);
   assert.equal(parseAdminDays("30"), 30);
   assert.equal(parseAdminDays("365", { max: 365 }), 365);
@@ -95,7 +94,7 @@ test("inactive account deletion requires the admin action header and matching em
     email: "someone@example.com",
   });
   assert.throws(() => parseInactiveAccountDelete(undefined, body), { status: 400 });
-  assert.throws(() => parseInactiveAccountDelete("issue-monitoring-key", body), { status: 400 });
+  assert.throws(() => parseInactiveAccountDelete("issue-api-key", body), { status: 400 });
   assert.throws(
     () => parseInactiveAccountDelete("delete-inactive-account", { ...body, confirmationEmail: "other@example.com" }),
     { status: 400 },
@@ -112,42 +111,67 @@ test("inactive account deletion requires the admin action header and matching em
 
 test("admin account list joins household-budget emails and keeps pagination", async () => {
   const calls = [];
-  const monitoring = {
-    accounts: async (after, date) => {
-      calls.push({ after, date });
-      return { ids: ["subject-1", "subject-2"], nextCursor: "subject-2" };
+  const db = {
+    query: async (sql, params) => {
+      if (sql.includes('u.name AS "displayName"')) {
+        calls.push({ profiles: params });
+        return [
+          {
+            id: "subject-1",
+            email: "admin@example.com",
+            displayName: "관리자",
+            createdAt: "2026-01-02T03:04:05.000Z",
+          },
+        ];
+      }
+      calls.push({ after: params[0], date: params[1] });
+      return Array.from({ length: 51 }, (_, index) => ({ id: `subject-${index}` }));
     },
-    profiles: async (ids) => [
-      {
-        id: ids[0],
-        email: "admin@example.com",
-        displayName: "관리자",
-        createdAt: "2026-01-02T03:04:05.000Z",
-      },
-    ],
   };
-  const service = new AdminService(monitoring, config(""));
+  const service = new AdminService(db, config(""));
   const result = await service.accounts("subject-0", "2026-12-29");
-  assert.deepEqual(calls, [{ after: "subject-0", date: "2026-12-29" }]);
+  assert.deepEqual(calls[0], { after: "subject-0", date: "2026-12-29" });
+  assert.deepEqual(calls[1], { profiles: [Array.from({ length: 50 }, (_, index) => `subject-${index}`)] });
   assert.equal(result.date, "2026-12-29");
-  assert.equal(result.nextCursor, "subject-2");
-  assert.deepEqual(result.accounts, [
-    {
-      id: "subject-1",
-      email: "admin@example.com",
-      displayName: "관리자",
-      createdAt: "2026-01-02T03:04:05.000Z",
+  assert.equal(result.nextCursor, "subject-49");
+  assert.equal(result.accounts.length, 50);
+  assert.deepEqual(result.accounts[0], { id: "subject-0", email: null, displayName: null, createdAt: null });
+  assert.deepEqual(result.accounts[1], {
+    id: "subject-1",
+    email: "admin@example.com",
+    displayName: "관리자",
+    createdAt: "2026-01-02T03:04:05.000Z",
+  });
+});
+
+test("admin accounts without activity date list linked accounts and skip empty profiles", async () => {
+  const calls = [];
+  const db = {
+    query: async (sql, params) => {
+      calls.push(params);
+      return [];
     },
-    { id: "subject-2", email: null, displayName: null, createdAt: null },
-  ]);
+  };
+  const service = new AdminService(db, config(""));
+  const result = await service.accounts();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], [null]);
+  assert.deepEqual(result, { date: null, accounts: [], nextCursor: null });
 });
 
 test("admin access log and inactive lists carry the account email", async () => {
-  const monitoring = {
-    accessLogs: async (after) => {
-      assert.deepEqual(after, { timestamp: "2026-12-29T01:02:03.123456Z", id: "id" });
-      return {
-        logs: [
+  const profileRow = {
+    id: "subject-1",
+    email: "someone@example.com",
+    displayName: "누군가",
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+  const db = {
+    query: async (sql, params) => {
+      if (sql.includes('u.name AS "displayName"')) return [profileRow];
+      if (sql.includes("FROM user_access_logs a")) {
+        assert.deepEqual(params, ["2026-12-29T01:02:03.123456Z", "id"]);
+        return [
           {
             id: "1",
             mercuryUserId: "subject-1",
@@ -160,18 +184,11 @@ test("admin access log and inactive lists carry the account email", async () => 
             eventType: "LOGIN",
             createdAt: "2026-12-29T01:00:00.000000Z",
           },
-        ],
-        nextCursor: null,
-      };
-    },
-    inactiveAccounts: async (after, days) => {
-      assert.equal(days, 30);
-      assert.equal(after, undefined);
-      return {
-        generatedAt: "2026-12-29T00:00:00.000Z",
-        inactiveDays: 30,
-        cutoff: "2026-11-29T00:00:00.000Z",
-        accounts: [
+        ];
+      }
+      if (sql.includes("u.account_status AS status")) {
+        assert.equal(params[4], 51);
+        return [
           {
             id: "subject-1",
             lastAccessedAt: "2026-10-01T00:00:00.000000Z",
@@ -179,20 +196,12 @@ test("admin access log and inactive lists carry the account email", async () => 
             dormantAt: "2026-09-30T00:00:00.000Z",
             inactiveForDays: 89,
           },
-        ],
-        nextCursor: "next-cursor",
-      };
+        ];
+      }
+      throw new Error("unexpected query: " + sql.slice(0, 60));
     },
-    profiles: async () => [
-      {
-        id: "subject-1",
-        email: "someone@example.com",
-        displayName: "누군가",
-        createdAt: "2026-01-01T00:00:00.000Z",
-      },
-    ],
   };
-  const service = new AdminService(monitoring, config(""));
+  const service = new AdminService(db, config(""));
 
   const access = await service.accessLogs({
     timestamp: "2026-12-29T01:02:03.123456Z",
@@ -203,28 +212,69 @@ test("admin access log and inactive lists carry the account email", async () => 
   assert.equal(access.logs[0].eventType, "APP_OPEN");
   assert.equal(access.logs[1].email, null);
   assert.equal(access.logs[1].displayName, null);
+  assert.equal(access.nextCursor, null);
 
   const inactive = await service.inactiveAccounts(30);
-  assert.equal(inactive.cutoff, "2026-11-29T00:00:00.000Z");
-  assert.equal(inactive.nextCursor, "next-cursor");
+  assert.equal(inactive.inactiveDays, 30);
+  assert.equal(inactive.nextCursor, null);
   assert.equal(inactive.accounts[0].email, "someone@example.com");
   assert.equal(inactive.accounts[0].displayName, "누군가");
   assert.equal(inactive.accounts[0].status, "DORMANT");
   assert.equal(inactive.accounts[0].inactiveForDays, 89);
 });
 
-test("admin inactive delete delegates to the guarded DB deletion", async () => {
+test("admin inactive list paginates with an opaque cursor", async () => {
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: `subject-${index}`,
+    lastAccessedAt: "2026-10-01T00:00:00.000000Z",
+    status: "DORMANT",
+    dormantAt: "2026-09-30T00:00:00.000Z",
+    inactiveForDays: 89,
+  }));
   const calls = [];
-  const monitoring = {
-    deleteInactiveAccount: async (id, email) => {
-      calls.push({ id, email });
-      return { deleted: true };
+  const db = {
+    query: async (sql, params) => {
+      calls.push(params);
+      if (sql.includes('u.name AS "displayName"')) return [];
+      return rows;
     },
   };
-  const service = new AdminService(monitoring, config(""));
-  const id = randomUUID();
-  assert.deepEqual(await service.deleteInactiveAccount(id, "go@example.com"), { deleted: true });
-  assert.deepEqual(calls, [{ id, email: "go@example.com" }]);
+  const service = new AdminService(db, config(""));
+  const page = await service.inactiveAccounts(365);
+  assert.equal(page.accounts.length, 50);
+  assert.equal(page.inactiveDays, 365);
+  assert.ok(page.nextCursor);
+  const cursor = JSON.parse(Buffer.from(page.nextCursor, "base64url").toString("utf8"));
+  assert.deepEqual(cursor, {
+    lastAccessedAt: "2026-10-01T00:00:00.000000Z",
+    id: "subject-49",
+  });
+
+  const next = await service.inactiveAccounts(365, page.nextCursor);
+  assert.equal(next.accounts.length, 50);
+  assert.equal(calls.at(-2)[1], "2026-10-01T00:00:00.000000Z");
+  assert.equal(calls.at(-2)[2], "subject-49");
+
+  await assert.rejects(service.inactiveAccounts(365, "not a cursor"), { status: 400 });
+});
+
+test("admin inactive delete runs in a transaction and rejects ineligible accounts", async () => {
+  const run = async (account, eligibility, blocked) => {
+    const manager = {
+      query: async (sql) => {
+        if (sql.includes('AS "linkId"')) return account ? [account] : [];
+        if (sql.includes("AS eligible")) return [eligibility];
+        if (sql.includes("AS blocked")) return [blocked];
+        return [];
+      },
+    };
+    const db = { transaction: async (work) => work(manager) };
+    const service = new AdminService(db, config(""));
+    return service.deleteInactiveAccount(randomUUID(), "old@example.com");
+  };
+  await assert.rejects(run(null, null, null), { status: 409 });
+  await assert.rejects(run({ id: "user-1", linkId: "link-1" }, { eligible: false }, { blocked: false }), { status: 409 });
+  await assert.rejects(run({ id: "user-1", linkId: "link-1" }, { eligible: true }, { blocked: true }), { status: 409 });
 });
 
 test("inactive account delete accepts the Keycloak sub returned by the list and deletes the link by its own id", async () => {
@@ -242,8 +292,8 @@ test("inactive account delete accepts the Keycloak sub returned by the list and 
     },
   };
   const db = { transaction: async (work) => work(manager) };
-  const monitoring = new MonitoringService(db);
-  assert.deepEqual(await monitoring.deleteInactiveAccount(subject, "old@example.com"), {
+  const service = new AdminService(db, config(""));
+  assert.deepEqual(await service.deleteInactiveAccount(subject, "old@example.com"), {
     deleted: true,
   });
   assert.equal(statements[0].params[0], subject);
@@ -257,35 +307,21 @@ test("inactive account delete accepts the Keycloak sub returned by the list and 
   assert.deepEqual(userDelete.params, [userId]);
 });
 
-test("inactive account delete refuses accounts that are no longer inactive or own a workspace", async () => {
-  const run = async (eligibility, blocked) => {
-    const manager = {
-      query: async (sql) => {
-        if (sql.includes('AS "linkId"')) return [{ id: "user-1", linkId: "link-1" }];
-        if (sql.includes("AS eligible")) return [eligibility];
-        if (sql.includes("AS blocked")) return [blocked];
-        return [];
-      },
-    };
-    const monitoring = new MonitoringService({ transaction: async (work) => work(manager) });
-    return monitoring.deleteInactiveAccount(randomUUID(), "old@example.com");
-  };
-  await assert.rejects(run({ eligible: false }, { blocked: false }), { status: 409 });
-  await assert.rejects(run({ eligible: true }, { blocked: true }), { status: 409 });
-});
-
-test("profiles query deduplicates ids and returns empty without a DB call", async () => {
+test("admin profile lookup deduplicates account ids", async () => {
   const calls = [];
-  const monitoring = new MonitoringService({
+  const db = {
     query: async (sql, params) => {
       calls.push(params);
-      return [{ id: "subject-1", email: "a@example.com", displayName: "A", createdAt: "2026-01-01T00:00:00.000Z" }];
+      if (sql.includes('u.name AS "displayName"')) {
+        return [{ id: "subject-1", email: "a@example.com", displayName: "A", createdAt: "2026-01-01T00:00:00.000Z" }];
+      }
+      return [{ id: "subject-1" }, { id: "subject-1" }, { id: "subject-2" }];
     },
-  });
-  assert.deepEqual(await monitoring.profiles([]), []);
-  assert.equal(calls.length, 0);
-  await monitoring.profiles(["subject-1", "subject-1", "subject-2"]);
-  assert.deepEqual(calls, [[["subject-1", "subject-2"]]]);
+  };
+  const service = new AdminService(db, config(""));
+  const result = await service.accounts();
+  assert.equal(result.accounts.length, 3);
+  assert.deepEqual(calls[1], [["subject-1", "subject-2"]]);
 });
 
 test("presence summary uses the admin access token against Mercury Identity", async () => {

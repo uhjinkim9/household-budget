@@ -23,7 +23,6 @@ import { HolidayModule } from "./holidays/holiday.module";
 import { HealthController } from "./health.controller";
 import { DailyNoteModule } from "./daily-notes/daily-note.module";
 import { NotificationModule } from "./notifications/notification.module";
-import { MonitoringModule } from "./monitoring/monitoring.module";
 import { AdminModule } from "./admin/admin.module";
 import { MetricsModule } from "./metrics/metrics.module";
 import { FeedbackModule } from "./feedback/feedback.module";
@@ -103,7 +102,6 @@ import { DropNotificationImportTables1796438400000 } from "./database/migrations
     HolidayModule,
     DailyNoteModule,
     NotificationModule,
-    MonitoringModule,
     AdminModule,
     MetricsModule,
     FeedbackModule,

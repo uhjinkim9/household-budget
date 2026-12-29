@@ -5,7 +5,7 @@ import { Transaction, TransactionType } from "../entities/transaction.entity";
 import { TransactionFoodItem } from "../entities/transaction-food-item.entity";
 import { NotificationPublisher } from "../notifications/notification-publisher";
 import { PaymentMethod, PaymentMethodType } from "../entities/payment-method.entity";
-import { recordActivity } from "../monitoring/record-activity";
+import { recordActivity } from "../admin/record-activity";
 import { monthlyOccurrences } from "./monthly-occurrences";
 
 @Injectable()

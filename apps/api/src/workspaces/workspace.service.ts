@@ -14,7 +14,7 @@ import {
   WorkspaceRole,
 } from "../entities/workspace.entity";
 import { WorkspaceCategory } from "../entities/workspace-category.entity";
-import { recordActivity } from "../monitoring/record-activity";
+import { recordActivity } from "../admin/record-activity";
 import { PaymentMethod, PaymentMethodType } from "../entities/payment-method.entity";
 import { DailyNote } from "../entities/daily-note.entity";
 import { DiscordWebhook } from "../entities/discord-webhook.entity";
