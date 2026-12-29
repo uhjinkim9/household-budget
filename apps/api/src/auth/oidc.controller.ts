@@ -105,7 +105,11 @@ export class OidcController {
       this.cookies.clearAttempt(response);
       if (result.kind === "link-required") {
         this.cookies.setOidcSession(response, result.oidcSessionId, true);
-        response.redirect(`${this.webOrigin}/auth/link-account`);
+        const linkUrl = new URL("/auth/link-account", this.webOrigin);
+        if (result.returnUrl && result.returnUrl !== "/home") {
+          linkUrl.searchParams.set("returnUrl", result.returnUrl);
+        }
+        response.redirect(linkUrl.toString());
         return;
       }
       const session = result.kind === "reactivated" ? result.appSession : await this.auth.issueForUser(result.userId);

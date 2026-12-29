@@ -215,43 +215,134 @@ export class OidcService {
       });
     }
     const email = idClaims.email?.trim().toLowerCase() ?? null;
-    const linkedUserId = link?.status === IdentityLinkStatus.LINKED ? link.userId : null;
-    const existing = !linkedUserId && email ? await this.users.findOneBy({ email }) : null;
-    const localUserId = linkedUserId ?? existing?.id;
-    if (localUserId) await requireActiveUser(this.dataSource.manager, localUserId);
+    const preLink = await this.links.findOneBy({ mercurySubject: idClaims.sub });
+    const preLinkedUserId = preLink?.status === IdentityLinkStatus.LINKED ? preLink.userId : null;
+    const preExisting = !preLinkedUserId && email
+      ? await this.users.findOneBy({ email })
+      : null;
+    const preLocalUserId = preLinkedUserId ?? preExisting?.id;
+    if (preLocalUserId) await requireActiveUser(this.dataSource.manager, preLocalUserId);
     await this.identity.sync(tokens.access_token);
-    if (linkedUserId) {
-      const oidcSession = await this.saveSession(
-        tokens,
-        idClaims.sub,
-        linkedUserId,
-      );
+
+    const outcome = await this.completeLogin(tokens, idClaims, email);
+    return { ...outcome, returnUrl: attempt.returnUrl };
+  }
+
+  /**
+   * OIDC 로그인 결과를 로컬 사용자·연결 정보에 반영한다.
+   * users.email, user_identity_links.mercury_subject, user_identity_links.user_id
+   * 유니크 인덱스에 동시 로그인이 부딪히면 한 번 다시 해석한다.
+   */
+  private async completeLogin(
+    tokens: TokenResponse,
+    idClaims: OidcClaims,
+    email: string | null,
+  ) {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.dataSource.transaction((manager) =>
+          this.resolveLogin(manager, tokens, idClaims, email),
+        );
+      } catch (error) {
+        if (this.isUniqueViolation(error)) {
+          if (attempt === 0) continue;
+          throw new ConflictException(
+            "계정 연결 정보가 동시에 변경되었습니다. 잠시 후 다시 로그인해 주세요.",
+          );
+        }
+        throw error;
+      }
+    }
+  }
+
+  private isUniqueViolation(error: unknown) {
+    if (!error || typeof error !== "object") return false;
+    const candidate = error as { code?: unknown; driverError?: { code?: unknown } };
+    return candidate.code === "23505" || candidate.driverError?.code === "23505";
+  }
+
+  private async resolveLogin(
+    manager: EntityManager,
+    tokens: TokenResponse,
+    idClaims: OidcClaims,
+    email: string | null,
+  ) {
+    const subject = idClaims.sub;
+    let subjectLink = await manager.findOneBy(UserIdentityLink, { mercurySubject: subject });
+    if (subjectLink?.status === IdentityLinkStatus.LINKED && subjectLink.userId) {
+      await requireActiveUser(manager, subjectLink.userId, true);
+      const oidcSession = await this.storeSession(manager, tokens, subject, subjectLink.userId);
       return {
         kind: "authenticated" as const,
-        userId: linkedUserId,
+        userId: subjectLink.userId,
         oidcSessionId: oidcSession.id,
-        returnUrl: attempt.returnUrl,
       };
     }
 
+    const existing = email ? await manager.findOneBy(User, { email }) : null;
     if (existing) {
-      const oidcSession = await this.dataSource.transaction(async (manager) => {
-        await requireActiveUser(manager, existing.id, true);
-        const pendingLink = link ?? manager.create(UserIdentityLink, { mercurySubject: idClaims.sub });
-        Object.assign(pendingLink, {
-          userId: existing.id,
-          observedEmail: email,
-          status: IdentityLinkStatus.PENDING,
-          migrationStatus: IdentityMigrationStatus.NOT_STARTED,
-          lastError: null,
-        });
-        await manager.save(UserIdentityLink, pendingLink);
-        return this.storeSession(manager, tokens, idClaims.sub, null);
+      await requireActiveUser(manager, existing.id, true);
+      // 잠금을 잡은 뒤 다시 읽어 동시 콜백이 먼저 만든 연결을 반영한다.
+      subjectLink = await manager.findOneBy(UserIdentityLink, { mercurySubject: subject });
+      if (subjectLink?.status === IdentityLinkStatus.LINKED && subjectLink.userId) {
+        await requireActiveUser(manager, subjectLink.userId, true);
+        const oidcSession = await this.storeSession(manager, tokens, subject, subjectLink.userId);
+        return {
+          kind: "authenticated" as const,
+          userId: subjectLink.userId,
+          oidcSessionId: oidcSession.id,
+        };
+      }
+
+      let pendingLink: UserIdentityLink | null = subjectLink ?? null;
+      const occupied = await manager.findOneBy(UserIdentityLink, { userId: existing.id });
+      if (occupied && occupied.id !== pendingLink?.id) {
+        if (occupied.status === IdentityLinkStatus.LINKED) {
+          const sameVerifiedEmail =
+            idClaims.email_verified === true &&
+            email !== null &&
+            occupied.observedEmail?.trim().toLowerCase() === email;
+          if (!sameVerifiedEmail) {
+            throw new ConflictException(
+              "이미 다른 Mercury 계정에 연결된 씀씀이표 계정입니다. 기존에 연결된 Mercury 계정으로 로그인해 주세요.",
+            );
+          }
+          // 기존 연결도 같은 이메일로 만들어졌고 현재 중앙 계정의 이메일도 검증됐다면,
+          // Keycloak 계정이 다시 만들어져 sub가 바뀐것으로 보고 연결을 현재 sub로 옮긴다.
+          // (이메일이 다른 계정으로 연결된 기존 회원은 위에서 차단한다.)
+          if (pendingLink) await manager.delete(UserIdentityLink, pendingLink.id);
+          await manager.delete(OidcSession, { userId: existing.id });
+          occupied.mercurySubject = subject;
+          occupied.observedEmail = email;
+          occupied.lastError = null;
+          await manager.save(UserIdentityLink, occupied);
+          const oidcSession = await this.storeSession(manager, tokens, subject, existing.id);
+          return {
+            kind: "authenticated" as const,
+            userId: existing.id,
+            oidcSessionId: oidcSession.id,
+          };
+        }
+        // 아직 소유권이 확인되지 않은 연결(PENDING·FAILED 등)만 현재 중앙 계정으로 다시 귀속한다.
+        if (pendingLink) await manager.delete(UserIdentityLink, pendingLink.id);
+        pendingLink = occupied;
+      }
+      pendingLink ??= manager.create(UserIdentityLink, { mercurySubject: subject });
+      Object.assign(pendingLink, {
+        mercurySubject: subject,
+        userId: existing.id,
+        observedEmail: email,
+        status: IdentityLinkStatus.PENDING,
+        migrationStatus: IdentityMigrationStatus.NOT_STARTED,
+        linkedAt: null,
+        migratedAt: null,
+        lastError: null,
       });
+      await manager.save(UserIdentityLink, pendingLink);
+      const oidcSession = await this.storeSession(manager, tokens, subject, null);
       return {
         kind: "link-required" as const,
         oidcSessionId: oidcSession.id,
-        returnUrl: attempt.returnUrl,
       };
     }
 
@@ -259,36 +350,32 @@ export class OidcService {
       throw new BadRequestException(
         "검증된 이메일이 없는 중앙 계정은 신규 가입할 수 없습니다.",
       );
-    const userId = await this.dataSource.transaction(async (manager) => {
-      const user = await manager.save(
-        User,
-        manager.create(User, {
-          email,
-          name: idClaims.name?.trim() || email.split("@")[0],
-          passwordHash: null,
-          provider: AuthProvider.MERCURY_OIDC,
-        }),
-      );
-      await manager.save(
-        UserIdentityLink,
-        manager.create(UserIdentityLink, {
-          mercurySubject: idClaims.sub,
-          userId: user.id,
-          observedEmail: email,
-          status: IdentityLinkStatus.LINKED,
-          migrationStatus: IdentityMigrationStatus.COMPLETED,
-          linkedAt: new Date(),
-          migratedAt: new Date(),
-        }),
-      );
-      return user.id;
-    });
-    const oidcSession = await this.saveSession(tokens, idClaims.sub, userId);
+    const user = await manager.save(
+      User,
+      manager.create(User, {
+        email,
+        name: idClaims.name?.trim() || email.split("@")[0],
+        passwordHash: null,
+        provider: AuthProvider.MERCURY_OIDC,
+      }),
+    );
+    await manager.save(
+      UserIdentityLink,
+      manager.create(UserIdentityLink, {
+        mercurySubject: subject,
+        userId: user.id,
+        observedEmail: email,
+        status: IdentityLinkStatus.LINKED,
+        migrationStatus: IdentityMigrationStatus.COMPLETED,
+        linkedAt: new Date(),
+        migratedAt: new Date(),
+      }),
+    );
+    const oidcSession = await this.storeSession(manager, tokens, subject, user.id);
     return {
       kind: "authenticated" as const,
-      userId,
+      userId: user.id,
       oidcSessionId: oidcSession.id,
-      returnUrl: attempt.returnUrl,
     };
   }
 
@@ -305,6 +392,11 @@ export class OidcService {
     });
     if (!link?.userId)
       throw new BadRequestException("연결할 기존 계정이 없습니다.");
+    if (link.status === IdentityLinkStatus.LINKED) {
+      // 동시 제출 등으로 이미 연결이 끝난 경우에는 그 계정으로 로그인시킨다.
+      await requireActiveUser(this.dataSource.manager, link.userId);
+      return { userId: link.userId };
+    }
     const occupied = await this.links.findOneBy({
       userId: link.userId,
       status: IdentityLinkStatus.LINKED,
@@ -330,6 +422,22 @@ export class OidcService {
     try {
       await this.dataSource.transaction(async (manager) => {
         await requireActiveUser(manager, user.id, true);
+        const current = await manager.findOneBy(UserIdentityLink, { id: link.id });
+        if (
+          !current ||
+          current.userId !== user.id ||
+          current.mercurySubject !== session.mercurySubject
+        )
+          throw new BadRequestException("연결할 기존 계정이 없습니다.");
+        if (current.status === IdentityLinkStatus.LINKED) return;
+        const other = await manager.findOneBy(UserIdentityLink, {
+          userId: user.id,
+          status: IdentityLinkStatus.LINKED,
+        });
+        if (other && other.id !== current.id)
+          throw new ConflictException(
+            "이미 다른 Mercury 계정에 연결된 회원입니다.",
+          );
         linkingStarted = true;
         await this.identity.linkExistingAccount(session.mercurySubject, user.id, link.id);
         await manager.update(UserIdentityLink, link.id, {
@@ -606,17 +714,6 @@ export class OidcService {
     if (!updated.affected)
       throw new UnauthorizedException("Mercury 로그인 세션을 찾을 수 없습니다.");
     return session;
-  }
-
-  private async saveSession(
-    tokens: TokenResponse,
-    subject: string,
-    userId: string,
-  ) {
-    return this.dataSource.transaction(async (manager) => {
-      await requireActiveUser(manager, userId, true);
-      return this.storeSession(manager, tokens, subject, userId);
-    });
   }
 
   private storeSession(manager: EntityManager, tokens: TokenResponse, subject: string, userId: string | null) {

@@ -6,6 +6,7 @@
     "build": "nest build",
     "typecheck": "tsc --noEmit",
     "test:oidc": "npm run build && node --test test/oidc-security.test.cjs",
+    "test:oidc-callback": "npm run build && node --test test/oidc-callback.test.cjs",
     "test:dashboard-summary": "npm run build && node --test test/dashboard-summary.test.cjs",
     "test:dashboard-validation": "npm run build && node --test test/dashboard-query-validation.test.cjs",
     "test:metrics": "npm run build && node --test test/api-metrics.test.cjs",
