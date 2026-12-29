@@ -17,6 +17,7 @@ test("PKCE S256 challenge follows RFC 7636 example", () => {
 
 test("return URL only accepts an application-relative path", () => {
   assert.equal(safeAppReturnUrl("/transactions?type=VARIABLE"), "/transactions?type=VARIABLE");
+  assert.equal(safeAppReturnUrl("/admin"), "/admin");
   assert.equal(safeAppReturnUrl("https://evil.example"), "/home");
   assert.equal(safeAppReturnUrl("//evil.example"), "/home");
 });

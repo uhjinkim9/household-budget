@@ -1,0 +1,709 @@
+require("reflect-metadata");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { hasMercuryAdminRole, MERCURY_ADMIN_ROLE } = require("../dist/auth/admin-role.js");
+const {
+  parseAccessCursor,
+  parseActiveMinutes,
+  parseActivityDate,
+  parseAdminDays,
+  parseAfterCursor,
+  parseInactiveAccountDelete,
+} = require("../dist/admin/admin-query.js");
+const { AdminService } = require("../dist/admin/admin.service.js");
+const { AdminAuthService } = require("../dist/admin/admin-auth.service.js");
+const { AdminGuard } = require("../dist/admin/admin.guard.js");
+const { AdminController } = require("../dist/admin/admin.controller.js");
+const { OidcService } = require("../dist/auth/oidc.service.js");
+const { MonitoringService } = require("../dist/monitoring/monitoring.service.js");
+const { HEADERS_METADATA } = require("@nestjs/common/constants");
+const { Module } = require("@nestjs/common");
+const { NestFactory } = require("@nestjs/core");
+
+const config = (baseUrl) => ({
+  get: (key, fallback) => (key === "MERCURY_IDENTITY_API_URL" ? baseUrl : fallback),
+});
+
+test("only the Keycloak realm role mercury-admin opens the admin console", () => {
+  assert.equal(MERCURY_ADMIN_ROLE, "mercury-admin");
+  assert.equal(
+    hasMercuryAdminRole({ realm_access: { roles: ["mercury-user", "mercury-admin"] } }),
+    true,
+  );
+  assert.equal(hasMercuryAdminRole({ realm_access: { roles: ["mercury-admin"] } }), true);
+  assert.equal(hasMercuryAdminRole({ realm_access: { roles: ["mercury-user"] } }), false);
+  // 클라이언트 역할이나 DB의 과거 역할 기록은 관리자 판정에 쓰지 않는다.
+  assert.equal(
+    hasMercuryAdminRole({
+      realm_access: { roles: ["mercury-user"] },
+      resource_access: { "household-budget-web": { roles: ["mercury-admin"] } },
+    }),
+    false,
+  );
+  assert.equal(hasMercuryAdminRole({}), false);
+  assert.equal(hasMercuryAdminRole(null), false);
+});
+
+test("admin query parameters keep the curation limits", () => {
+  assert.equal(parseAdminDays(undefined), 30);
+  assert.equal(parseAdminDays("30"), 30);
+  assert.equal(parseAdminDays("365", { max: 365 }), 365);
+  assert.throws(() => parseAdminDays("0"));
+  assert.throws(() => parseAdminDays("91"));
+  assert.throws(() => parseAdminDays("abc"));
+  assert.throws(() => parseAdminDays("366", { max: 365 }));
+
+  assert.equal(parseActivityDate(undefined), undefined);
+  assert.equal(parseActivityDate("2026-12-29"), "2026-12-29");
+  assert.throws(() => parseActivityDate("2026-02-30"));
+  assert.throws(() => parseActivityDate("2026-12-29T00:00:00Z"));
+
+  assert.equal(parseAfterCursor(undefined), undefined);
+  assert.equal(parseAfterCursor("abc"), "abc");
+  assert.throws(() => parseAfterCursor(""));
+  assert.throws(() => parseAfterCursor("x".repeat(256)));
+
+  const cursor =
+    "2026-12-29T01:02:03.123456Z_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  assert.deepEqual(parseAccessCursor(cursor), {
+    timestamp: "2026-12-29T01:02:03.123456Z",
+    id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  });
+  assert.throws(() => parseAccessCursor("2026-12-29T01:02:03Z_short"));
+
+  assert.equal(parseActiveMinutes(undefined), 5);
+  assert.equal(parseActiveMinutes("15"), 15);
+  assert.throws(() => parseActiveMinutes("0"));
+  assert.throws(() => parseActiveMinutes("61"));
+});
+
+test("inactive account deletion requires the admin action header and matching email", () => {
+  const id = randomUUID();
+  const body = { id, email: "someone@example.com", confirmationEmail: "someone@example.com" };
+  assert.deepEqual(parseInactiveAccountDelete("delete-inactive-account", body), {
+    id,
+    email: "someone@example.com",
+  });
+  assert.throws(() => parseInactiveAccountDelete(undefined, body), { status: 400 });
+  assert.throws(() => parseInactiveAccountDelete("issue-monitoring-key", body), { status: 400 });
+  assert.throws(
+    () => parseInactiveAccountDelete("delete-inactive-account", { ...body, confirmationEmail: "other@example.com" }),
+    { status: 400 },
+  );
+  assert.throws(
+    () => parseInactiveAccountDelete("delete-inactive-account", { ...body, id: "not-a-uuid" }),
+    { status: 400 },
+  );
+  assert.throws(
+    () => parseInactiveAccountDelete("delete-inactive-account", { ...body, email: "", confirmationEmail: "" }),
+    { status: 400 },
+  );
+});
+
+test("admin account list joins household-budget emails and keeps pagination", async () => {
+  const calls = [];
+  const monitoring = {
+    accounts: async (after, date) => {
+      calls.push({ after, date });
+      return { ids: ["subject-1", "subject-2"], nextCursor: "subject-2" };
+    },
+    profiles: async (ids) => [
+      {
+        id: ids[0],
+        email: "admin@example.com",
+        displayName: "관리자",
+        createdAt: "2026-01-02T03:04:05.000Z",
+      },
+    ],
+  };
+  const service = new AdminService(monitoring, config(""));
+  const result = await service.accounts("subject-0", "2026-12-29");
+  assert.deepEqual(calls, [{ after: "subject-0", date: "2026-12-29" }]);
+  assert.equal(result.date, "2026-12-29");
+  assert.equal(result.nextCursor, "subject-2");
+  assert.deepEqual(result.accounts, [
+    {
+      id: "subject-1",
+      email: "admin@example.com",
+      displayName: "관리자",
+      createdAt: "2026-01-02T03:04:05.000Z",
+    },
+    { id: "subject-2", email: null, displayName: null, createdAt: null },
+  ]);
+});
+
+test("admin access log and inactive lists carry the account email", async () => {
+  const monitoring = {
+    accessLogs: async (after) => {
+      assert.deepEqual(after, { timestamp: "2026-12-29T01:02:03.123456Z", id: "id" });
+      return {
+        logs: [
+          {
+            id: "1",
+            mercuryUserId: "subject-1",
+            eventType: "APP_OPEN",
+            createdAt: "2026-12-29T01:02:03.123456Z",
+          },
+          {
+            id: "2",
+            mercuryUserId: null,
+            eventType: "LOGIN",
+            createdAt: "2026-12-29T01:00:00.000000Z",
+          },
+        ],
+        nextCursor: null,
+      };
+    },
+    inactiveAccounts: async (after, days) => {
+      assert.equal(days, 30);
+      assert.equal(after, undefined);
+      return {
+        generatedAt: "2026-12-29T00:00:00.000Z",
+        inactiveDays: 30,
+        cutoff: "2026-11-29T00:00:00.000Z",
+        accounts: [
+          {
+            id: "subject-1",
+            lastAccessedAt: "2026-10-01T00:00:00.000000Z",
+            status: "DORMANT",
+            dormantAt: "2026-09-30T00:00:00.000Z",
+            inactiveForDays: 89,
+          },
+        ],
+        nextCursor: "next-cursor",
+      };
+    },
+    profiles: async () => [
+      {
+        id: "subject-1",
+        email: "someone@example.com",
+        displayName: "누군가",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+  };
+  const service = new AdminService(monitoring, config(""));
+
+  const access = await service.accessLogs({
+    timestamp: "2026-12-29T01:02:03.123456Z",
+    id: "id",
+  });
+  assert.equal(access.logs[0].email, "someone@example.com");
+  assert.equal(access.logs[0].displayName, "누군가");
+  assert.equal(access.logs[0].eventType, "APP_OPEN");
+  assert.equal(access.logs[1].email, null);
+  assert.equal(access.logs[1].displayName, null);
+
+  const inactive = await service.inactiveAccounts(30);
+  assert.equal(inactive.cutoff, "2026-11-29T00:00:00.000Z");
+  assert.equal(inactive.nextCursor, "next-cursor");
+  assert.equal(inactive.accounts[0].email, "someone@example.com");
+  assert.equal(inactive.accounts[0].displayName, "누군가");
+  assert.equal(inactive.accounts[0].status, "DORMANT");
+  assert.equal(inactive.accounts[0].inactiveForDays, 89);
+});
+
+test("admin inactive delete delegates to the guarded DB deletion", async () => {
+  const calls = [];
+  const monitoring = {
+    deleteInactiveAccount: async (id, email) => {
+      calls.push({ id, email });
+      return { deleted: true };
+    },
+  };
+  const service = new AdminService(monitoring, config(""));
+  const id = randomUUID();
+  assert.deepEqual(await service.deleteInactiveAccount(id, "go@example.com"), { deleted: true });
+  assert.deepEqual(calls, [{ id, email: "go@example.com" }]);
+});
+
+test("inactive account delete accepts the Keycloak sub returned by the list and deletes the link by its own id", async () => {
+  const subject = randomUUID();
+  const linkId = randomUUID();
+  const userId = randomUUID();
+  const statements = [];
+  const manager = {
+    query: async (sql, params) => {
+      statements.push({ sql, params });
+      if (sql.includes('AS "linkId"')) return [{ id: userId, linkId }];
+      if (sql.includes("AS eligible")) return [{ eligible: true }];
+      if (sql.includes("AS blocked")) return [{ blocked: false }];
+      return [];
+    },
+  };
+  const db = { transaction: async (work) => work(manager) };
+  const monitoring = new MonitoringService(db);
+  assert.deepEqual(await monitoring.deleteInactiveAccount(subject, "old@example.com"), {
+    deleted: true,
+  });
+  assert.equal(statements[0].params[0], subject);
+  assert.equal(statements[0].params[1], "old@example.com");
+  assert.ok(statements[0].sql.includes("l.mercury_subject = $1"));
+  assert.equal(statements[1].params[0], linkId);
+  assert.equal(statements[2].params[0], userId);
+  const linkDelete = statements.find(({ sql }) => sql.includes("DELETE FROM user_identity_links"));
+  assert.deepEqual(linkDelete.params, [linkId]);
+  const userDelete = statements.find(({ sql }) => sql.includes("DELETE FROM users"));
+  assert.deepEqual(userDelete.params, [userId]);
+});
+
+test("inactive account delete refuses accounts that are no longer inactive or own a workspace", async () => {
+  const run = async (eligibility, blocked) => {
+    const manager = {
+      query: async (sql) => {
+        if (sql.includes('AS "linkId"')) return [{ id: "user-1", linkId: "link-1" }];
+        if (sql.includes("AS eligible")) return [eligibility];
+        if (sql.includes("AS blocked")) return [blocked];
+        return [];
+      },
+    };
+    const monitoring = new MonitoringService({ transaction: async (work) => work(manager) });
+    return monitoring.deleteInactiveAccount(randomUUID(), "old@example.com");
+  };
+  await assert.rejects(run({ eligible: false }, { blocked: false }), { status: 409 });
+  await assert.rejects(run({ eligible: true }, { blocked: true }), { status: 409 });
+});
+
+test("profiles query deduplicates ids and returns empty without a DB call", async () => {
+  const calls = [];
+  const monitoring = new MonitoringService({
+    query: async (sql, params) => {
+      calls.push(params);
+      return [{ id: "subject-1", email: "a@example.com", displayName: "A", createdAt: "2026-01-01T00:00:00.000Z" }];
+    },
+  });
+  assert.deepEqual(await monitoring.profiles([]), []);
+  assert.equal(calls.length, 0);
+  await monitoring.profiles(["subject-1", "subject-1", "subject-2"]);
+  assert.deepEqual(calls, [[["subject-1", "subject-2"]]]);
+});
+
+test("presence summary uses the admin access token against Mercury Identity", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), init });
+    return new Response(
+      JSON.stringify({
+        observedAt: "2026-12-29T04:00:00.000Z",
+        activeWithinMinutes: 5,
+        activeUsers: 2,
+        activeAppSessions: 3,
+        byService: [
+          {
+            serviceCode: "household-budget",
+            activeUsers: 2,
+            timeZones: { Asia_Seoul: 2 },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+  try {
+    const service = new AdminService(
+      {},
+      config("http://mercury-lab-identity-api:3001/"),
+    );
+    const result = await service.presenceSummary("admin-access-token", 10);
+    assert.equal(requests.length, 1);
+    assert.equal(
+      requests[0].url,
+      "http://mercury-lab-identity-api:3001/v1/admin/presence/summary?activeWithinMinutes=10",
+    );
+    assert.equal(requests[0].init.headers.authorization, "Bearer admin-access-token");
+    assert.equal(result.status, "ready");
+    assert.equal(result.activeUsers, 2);
+    assert.equal(result.activeAppSessions, 3);
+    assert.deepEqual(result.byService, [
+      { serviceCode: "household-budget", activeUsers: 2, timeZones: { Asia_Seoul: 2 } },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("presence summary reports forbidden and unavailable states", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("{}", { status: 403 });
+    const forbidden = await new AdminService({}, config("http://identity")).presenceSummary("token");
+    assert.deepEqual(forbidden, { status: "forbidden" });
+
+    globalThis.fetch = async () => new Response("{}", { status: 401 });
+    const unauthorized = await new AdminService({}, config("http://identity")).presenceSummary("token");
+    assert.deepEqual(unauthorized, { status: "unauthorized" });
+
+    globalThis.fetch = async () => new Response("{}", { status: 503 });
+    const unavailable = await new AdminService({}, config("http://identity")).presenceSummary("token");
+    assert.deepEqual(unavailable, { status: "unavailable" });
+
+    let called = false;
+    globalThis.fetch = async () => {
+      called = true;
+      throw new Error("network down");
+    };
+    const failed = await new AdminService({}, config("")).presenceSummary("token");
+    assert.deepEqual(failed, { status: "unavailable" });
+    assert.equal(called, false, "no request when Identity URL is not configured");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("AdminAuthService resolves the app session and checks the verified Keycloak realm role", async () => {
+  const userId = randomUUID();
+  const user = { id: userId, email: "admin@example.com", name: "관리자", accountStatus: "ACTIVE", sessionVersion: 0 };
+  const make = (overrides = {}) => {
+    const state = {
+      cookie: "app-token",
+      jwtPayload: { sub: userId, sessionVersion: 0 },
+      jwtError: null,
+      userRow: user,
+      adminAccess: {
+        mercurySubject: "kc-sub",
+        accessToken: "kc-token",
+        claims: { realm_access: { roles: ["mercury-admin"] } },
+      },
+      ...overrides,
+    };
+    const auth = new AdminAuthService(
+      {
+        verifyAsync: async () => {
+          if (state.jwtError) throw state.jwtError;
+          return state.jwtPayload;
+        },
+      },
+      config(""),
+      { query: async () => (state.userRow ? [state.userRow] : []) },
+      { read: () => state.cookie },
+      { adminAccess: async () => state.adminAccess },
+    );
+    return { auth, state };
+  };
+
+  const loggedOut = make({ cookie: "" });
+  assert.deepEqual(await loggedOut.auth.resolve({ headers: {} }), { authenticated: false, admin: false });
+
+  const expired = make({ jwtError: new Error("expired") });
+  assert.deepEqual(await expired.auth.resolve({ headers: {} }), { authenticated: false, admin: false });
+
+  const dormant = make({ userRow: { ...user, accountStatus: "DORMANT" } });
+  assert.deepEqual(await dormant.auth.resolve({ headers: {} }), { authenticated: false, admin: false });
+
+  const regular = make({ adminAccess: { mercurySubject: "kc-sub", accessToken: "kc-token", claims: { realm_access: { roles: ["mercury-user"] } } } });
+  const regularResult = await regular.auth.resolve({ headers: {} });
+  assert.equal(regularResult.authenticated, true);
+  assert.equal(regularResult.admin, false);
+  assert.equal(regularResult.principal.email, "admin@example.com");
+
+  const noOidc = make({ adminAccess: null });
+  const noOidcResult = await noOidc.auth.resolve({ headers: {} });
+  assert.equal(noOidcResult.authenticated, true);
+  assert.equal(noOidcResult.admin, false);
+
+  const admin = make();
+  const adminResult = await admin.auth.resolve({ headers: {} });
+  assert.equal(adminResult.authenticated, true);
+  assert.equal(adminResult.admin, true);
+  assert.equal(adminResult.accessToken, "kc-token");
+  assert.deepEqual(adminResult.principal, {
+    userId,
+    mercurySubject: "kc-sub",
+    email: "admin@example.com",
+    name: "관리자",
+  });
+});
+
+test("AdminGuard answers 401 when logged out and 403 with the email for non-admins", async () => {
+  const context = (request) => ({
+    switchToHttp: () => ({ getRequest: () => request }),
+  });
+  const guard = (access) => new AdminGuard({ resolve: async () => access });
+
+  const request = {};
+  await assert.rejects(() => guard({ authenticated: false, admin: false }).canActivate(context(request)), { status: 401 });
+
+  const forbiddenRequest = {};
+  await assert.rejects(
+    () =>
+      guard({
+        authenticated: true,
+        admin: false,
+        principal: { userId: "u1", mercurySubject: null, email: "user@example.com", name: null },
+      }).canActivate(context(forbiddenRequest)),
+    (error) => {
+      assert.equal(error.getStatus(), 403);
+      assert.equal(error.getResponse().email, "user@example.com");
+      return true;
+    },
+  );
+
+  const adminRequest = {};
+  assert.equal(
+    await guard({
+      authenticated: true,
+      admin: true,
+      principal: { userId: "u1", mercurySubject: "sub", email: "admin@example.com", name: "관리자" },
+      accessToken: "kc-token",
+    }).canActivate(context(adminRequest)),
+    true,
+  );
+  assert.equal(adminRequest.adminPrincipal.email, "admin@example.com");
+  assert.equal(adminRequest.adminAccessToken, "kc-token");
+});
+
+test("admin controller validates parameters and marks every response no-store", async () => {
+  const calls = [];
+  const service = {
+    activity: async (days) => {
+      calls.push(["activity", days]);
+      return { totals: { registeredUsers: 3, activeUsers: 1 }, daily: [] };
+    },
+    accounts: async (after, date) => {
+      calls.push(["accounts", after, date]);
+      return { date: date ?? null, accounts: [], nextCursor: null };
+    },
+    accessLogs: async (after) => {
+      calls.push(["accessLogs", after]);
+      return { logs: [], nextCursor: null };
+    },
+    inactiveAccounts: async (days, after) => {
+      calls.push(["inactive", days, after]);
+      return { generatedAt: "", inactiveDays: days, cutoff: "", accounts: [], nextCursor: null };
+    },
+    deleteInactiveAccount: async (id, email) => {
+      calls.push(["delete", id, email]);
+      return { deleted: true };
+    },
+    presenceSummary: async (token, minutes) => {
+      calls.push(["presence", token, minutes]);
+      return { status: "ready" };
+    },
+  };
+  const controller = new AdminController(service);
+  const id = randomUUID();
+
+  assert.deepEqual(controller.me({ adminPrincipal: { userId: "u1", mercurySubject: "sub", email: "admin@example.com", name: "관리자" } }), {
+    admin: true,
+    userId: "u1",
+    mercurySubject: "sub",
+    email: "admin@example.com",
+    name: "관리자",
+  });
+  await controller.activity("7");
+  await controller.accounts("cursor-1", "2026-12-29");
+  await controller.accessLogs("2026-12-29T01:02:03.123456Z_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+  await controller.inactive("365", "opaque-cursor");
+  await controller.deleteInactiveAccount("delete-inactive-account", {
+    id,
+    email: "go@example.com",
+    confirmationEmail: "go@example.com",
+  });
+  await controller.presence({ adminAccessToken: "admin-access-token" }, "10");
+
+  assert.deepEqual(calls, [
+    ["activity", 7],
+    ["accounts", "cursor-1", "2026-12-29"],
+    ["accessLogs", { timestamp: "2026-12-29T01:02:03.123456Z", id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }],
+    ["inactive", 365, "opaque-cursor"],
+    ["delete", id, "go@example.com"],
+    ["presence", "admin-access-token", 10],
+  ]);
+
+  assert.throws(() => controller.activity("91"), { status: 400 });
+  assert.throws(() => controller.accounts(undefined, "2026-02-30"), { status: 400 });
+  assert.throws(() => controller.accessLogs("not-a-cursor"), { status: 400 });
+  assert.throws(() => controller.inactive("0"), { status: 400 });
+  assert.throws(
+    () => controller.deleteInactiveAccount(undefined, { id, email: "go@example.com", confirmationEmail: "go@example.com" }),
+    { status: 400 },
+  );
+  assert.throws(() => controller.presence({ adminAccessToken: "token" }, "61"), { status: 400 });
+
+  for (const method of [
+    "me",
+    "activity",
+    "accounts",
+    "accessLogs",
+    "inactive",
+    "deleteInactiveAccount",
+    "presence",
+  ]) {
+    const headers = Reflect.getMetadata(HEADERS_METADATA, AdminController.prototype[method]) ?? [];
+    assert.ok(
+      headers.some((entry) => entry.name === "Cache-Control" && entry.value === "no-store"),
+      `${method} must be no-store`,
+    );
+  }
+});
+
+test("admin routes enforce the guard over HTTP and send no-store", async (t) => {
+  const calls = [];
+  let access = {
+    authenticated: true,
+    admin: true,
+    principal: { userId: "u1", mercurySubject: "sub-1", email: "admin@example.com", name: "관리자" },
+    accessToken: "kc-token",
+  };
+  const service = {
+    activity: async (days) => (calls.push(["activity", days]), { totals: { registeredUsers: 1, activeUsers: 1 }, daily: [] }),
+    accounts: async () => ({ date: null, accounts: [], nextCursor: null }),
+    accessLogs: async () => ({ logs: [], nextCursor: null }),
+    inactiveAccounts: async (days) => ({ generatedAt: "", inactiveDays: days, cutoff: "", accounts: [], nextCursor: null }),
+    deleteInactiveAccount: async (id, email) => (calls.push(["delete", id, email]), { deleted: true }),
+    presenceSummary: async (token, minutes) => (calls.push(["presence", token, minutes]), { status: "ready" }),
+  };
+  class AdminHttpTestModule {}
+  Module({
+    controllers: [AdminController],
+    providers: [
+      { provide: AdminAuthService, useValue: { resolve: async () => access } },
+      AdminGuard,
+      { provide: AdminService, useValue: service },
+    ],
+  })(AdminHttpTestModule);
+  const TestModule = AdminHttpTestModule;
+  const app = await NestFactory.create(TestModule, { logger: false });
+  app.setGlobalPrefix("api");
+  await app.listen(0, "127.0.0.1");
+  t.after(() => app.close());
+  const base = await app.getUrl();
+
+  const me = await fetch(`${base}/api/admin/me`);
+  assert.equal(me.status, 200);
+  assert.equal(me.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await me.json(), {
+    admin: true,
+    userId: "u1",
+    mercurySubject: "sub-1",
+    email: "admin@example.com",
+    name: "관리자",
+  });
+
+  const presence = await fetch(`${base}/api/admin/presence/summary?activeWithinMinutes=10`);
+  assert.equal(presence.status, 200);
+  assert.equal(presence.headers.get("cache-control"), "no-store");
+  assert.deepEqual(calls.at(-1), ["presence", "kc-token", 10]);
+
+  const id = randomUUID();
+  const missingHeader = await fetch(`${base}/api/admin/metrics/inactive/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, email: "go@example.com", confirmationEmail: "go@example.com" }),
+  });
+  assert.equal(missingHeader.status, 400);
+
+  const deleted = await fetch(`${base}/api/admin/metrics/inactive/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Mercury-Admin-Action": "delete-inactive-account" },
+    body: JSON.stringify({ id, email: "go@example.com", confirmationEmail: "go@example.com" }),
+  });
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(await deleted.json(), { deleted: true });
+  assert.deepEqual(calls.at(-1), ["delete", id, "go@example.com"]);
+
+  const invalid = await fetch(`${base}/api/admin/metrics/activity?days=91`);
+  assert.equal(invalid.status, 400);
+
+  access = {
+    authenticated: true,
+    admin: false,
+    principal: { userId: "u2", mercurySubject: null, email: "user@example.com", name: null },
+  };
+  const forbidden = await fetch(`${base}/api/admin/metrics/activity`);
+  assert.equal(forbidden.status, 403);
+  assert.equal((await forbidden.json()).email, "user@example.com");
+
+  access = { authenticated: false, admin: false };
+  const unauthorized = await fetch(`${base}/api/admin/me`);
+  assert.equal(unauthorized.status, 401);
+});
+
+test("OIDC login supports returnTo=/admin and prompt=login for admin re-login", async () => {
+  const created = [];
+  const oidc = Object.create(OidcService.prototype);
+  Object.assign(oidc, {
+    issuer: "https://accounts.example.test/realms/mercury",
+    clientId: "household-budget-web",
+    redirectUri: "https://household-budget.mercury-lab.uk/api/auth/callback/keycloak",
+    attempts: {
+      delete: async () => {},
+      create: (value) => value,
+      save: async (value) => {
+        created.push(value);
+        return { ...value, id: "attempt-id" };
+      },
+    },
+    discovery: async () => ({
+      authorization_endpoint: "https://accounts.example.test/realms/mercury/protocol/openid-connect/auth",
+    }),
+  });
+
+  const forced = await oidc.begin("/admin", "login", "login", true);
+  const forcedUrl = new URL(forced.url);
+  assert.equal(forcedUrl.searchParams.get("prompt"), "login");
+  assert.equal(created.at(-1).returnUrl, "/admin");
+
+  const normal = await oidc.begin("/admin");
+  assert.equal(new URL(normal.url).searchParams.get("prompt"), null);
+  assert.equal(created.at(-1).returnUrl, "/admin");
+});
+
+test("OidcService.adminAccess verifies the stored Keycloak token with mercury-api audience and refreshes when expiring", async () => {
+  const userId = randomUUID();
+  const baseSession = {
+    id: "session-1",
+    userId,
+    mercurySubject: "kc-sub",
+    accessTokenEncrypted: "encrypted-access",
+    refreshTokenEncrypted: "encrypted-refresh",
+    expiresAt: new Date(Date.now() + 5 * 60_000),
+  };
+  const make = ({ session = baseSession, verify = async (token, audience) => ({ sub: "kc-sub", aud: audience, realm_access: { roles: ["mercury-admin"] } }), refreshed = null } = {}) => {
+    const verified = [];
+    const oidc = Object.create(OidcService.prototype);
+    Object.assign(oidc, {
+      sessions: { findOne: async (query) => (query.where.userId === userId ? { ...session } : null) },
+      crypto: { decrypt: (value) => value.replace("encrypted-", "") },
+      verifyJwt: async (token, audience) => {
+        verified.push({ token, audience });
+        return verify(token, audience);
+      },
+      refreshSession: async (current) => {
+        assert.equal(current.id, "session-1");
+        if (refreshed) return refreshed;
+        return { ...session, accessTokenEncrypted: "encrypted-access-2", expiresAt: new Date(Date.now() + 5 * 60_000) };
+      },
+    });
+    return { oidc, verified };
+  };
+
+  const normal = make();
+  const result = await normal.oidc.adminAccess(userId);
+  assert.deepEqual(normal.verified, [{ token: "access", audience: "mercury-api" }]);
+  assert.equal(result.mercurySubject, "kc-sub");
+  assert.equal(result.accessToken, "access");
+  assert.deepEqual(result.claims.realm_access.roles, ["mercury-admin"]);
+
+  const expiring = make({
+    session: { ...baseSession, expiresAt: new Date(Date.now() - 1000) },
+    refreshed: { ...baseSession, accessTokenEncrypted: "encrypted-access-2", expiresAt: new Date(Date.now() + 5 * 60_000) },
+  });
+  const refreshedResult = await expiring.oidc.adminAccess(userId);
+  assert.deepEqual(expiring.verified, [{ token: "access-2", audience: "mercury-api" }]);
+  assert.equal(refreshedResult.accessToken, "access-2");
+
+  const invalid = make({
+    verify: async () => {
+      throw new Error("invalid signature");
+    },
+    refreshed: null,
+  });
+  assert.equal(await invalid.oidc.adminAccess(userId), null);
+
+  const missing = Object.create(OidcService.prototype);
+  Object.assign(missing, { sessions: { findOne: async () => null } });
+  assert.equal(await missing.adminAccess(randomUUID()), null);
+});

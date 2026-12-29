@@ -50,6 +50,6 @@ import { AccessHistoryModule } from "../access-history/access-history.module";
     MercuryIdentityService,
   ],
   controllers: [AuthController, OidcController],
-  exports: [JwtModule],
+  exports: [JwtModule, AuthCookieService, OidcService],
 })
 export class AuthModule {}

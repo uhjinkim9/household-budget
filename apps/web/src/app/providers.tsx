@@ -13,9 +13,12 @@ const appPage = /^\/(home|transactions|reports|savings|loans|cards|cash|payment-
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const completingLogin = pathname.startsWith("/auth/");
+  // 관리자 콘솔은 자체 OIDC 로그인·권한 확인을 처리하고, 일반 앱의 presence 보고나
+  // 앱 접속 기록을 남기지 않는다.
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   useEffect(() => {
-    if (!completingLogin) return watchPresence();
-  }, [completingLogin]);
+    if (!completingLogin && !isAdminPage) return watchPresence();
+  }, [completingLogin, isAdminPage]);
   const accessRecorded = useRef(false);
   const [queryClient] = useState(
     () =>
@@ -36,14 +39,14 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
-    if (!hasSession()) {
+    if (!hasSession() || isAdminPage) {
       accessRecorded.current = false;
       return;
     }
     if (accessRecorded.current || !appPage.test(pathname)) return;
     accessRecorded.current = true;
     void request<void>("/auth/app-open", { method: "POST" }).catch(() => {});
-  }, [pathname]);
+  }, [pathname, isAdminPage]);
 
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

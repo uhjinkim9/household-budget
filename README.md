@@ -118,6 +118,28 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 - 입력하거나 지운 내역은 화면에만 반영되며 실제로 저장되지 않습니다. 새로고침하면 처음 체험 데이터로 돌아갑니다.
 - 메모·일기 기록은 로그인 후에 사용할 수 있고, 화면의 **로그인하고 시작하기** 버튼으로 로그인 화면에 갈 수 있습니다.
 
+## 관리자 콘솔 (`/admin`)
+
+운영자는 [https://household-budget.mercury-lab.uk/admin](https://household-budget.mercury-lab.uk/admin)에서 Mercury 통합 계정과 씀씀이표 사용 현황을 확인하고 30일 이상 미접속 계정을 정리합니다.
+
+- **로그인·권한**: 기존 Keycloak(`accounts.mercury-lab.uk/realms/mercury`) OIDC 로그인을 그대로 사용합니다. 로그인 전에는 `/admin`이 `/api/auth/oidc/login?returnTo=/admin`으로 이동하고, 로그인 후 `/admin`으로 돌아옵니다. `prompt=login`을 붙이면 일반 계정 세션을 관리자 계정으로 바꿀 Keycloak 로그인 화면을 다시 띄웁니다. 앱 세션의 Keycloak Access Token을 `OIDC_ISSUER` JWKS로 서명·발급자·audience(`mercury-api`)·만료 검증한 뒤 `realm_access.roles`에 `mercury-admin`이 있는 계정만 대시보드를 볼 수 있고, 일반 계정은 403 안내 화면이 표시됩니다.
+- **조회 화면**: 운영 현황(최근 5분 Mercury 실시간 활동·최근 30일 요약), 사용자 활성도, 가입한 통합 계정, 사용자 접속 기록, 30일 이상 미접속 계정(휴면 상태 포함).
+- **실시간 활동**: 관리자 본인의 Keycloak Access Token으로 Mercury Identity의 `/v1/admin/presence/summary`를 조회하므로 별도의 계정 연결이나 API 키가 필요 없습니다.
+- **비활성 계정 삭제**: 30일 이상 미접속 계정은 관리자 대시보드에서만 삭제합니다. 이메일을 그대로 입력하는 확인 모달과 `X-Mercury-Admin-Action: delete-inactive-account` 헤더를 요구하고, 서버가 `mercury-admin` 권한·이메일 일치·30일 이상 비활성·소유한 가계 없음(`OWNER` 아님)을 트랜잭션 안에서 다시 검증한 뒤 씀씀이표 계정과 로컬 세션을 삭제합니다. Mercury 통합 계정은 유지됩니다.
+- **호환성**: 예전 Curation Space가 사용하던 `/monitoring/v1/*` 공유 키 API와 API 키 발급 경로는 Curation Space가 내려가기 전까지 그대로 유지합니다. `/admin`에는 API 키 발급 UI를 두지 않습니다.
+- **캐시**: `/admin` 문서와 `/api/admin/*` 응답은 `Cache-Control: no-store`로 제공합니다. 씀씀이표 웹에는 서비스워커가 등록되지 않아 PWA 캐시가 관리자 경로를 가로채지 않습니다.
+- **환경변수**: 새로 추가해야 하는 환경변수는 없습니다. 기존 `household-budget-oidc` Secret의 `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_REDIRECT_URI`와 `MERCURY_IDENTITY_API_URL`을 그대로 사용합니다.
+
+| 메서드   | 경로                                  | 설명 |
+| --- | --- | --- |
+| `GET`    | `/api/admin/me`                     | 관리자 세션·권한 확인 |
+| `GET`    | `/api/admin/metrics/activity`       | 최근 N일 사용자 활성도 |
+| `GET`    | `/api/admin/metrics/accounts`       | 가입한 통합 계정 목록 |
+| `GET`    | `/api/admin/metrics/access`         | 사용자 접속 기록 |
+| `GET`    | `/api/admin/metrics/inactive`       | N일 이상 미접속 계정 |
+| `POST`   | `/api/admin/metrics/inactive/delete`| 비활성 계정 영구 삭제 |
+| `GET`    | `/api/admin/presence/summary`       | Mercury 실시간 활동 |
+
 ## 모바일에서 앱처럼 쓰기 (PWA)
 
 휴대폰 브라우저에서 [씀씀이표](https://household-budget.mercury-lab.uk/)를 열어 주세요. 설치하면 홈 화면의 계산기 아이콘으로 바로 실행할 수 있습니다.
@@ -221,7 +243,7 @@ X-Mercury-Curation-Key: <shared-secret>
 
 - `days`는 1~365이며 기본은 30입니다. 페이지당 최대 50건이고 `nextCursor`를 다음 요청의 `after`로 전달합니다. 행의 `id`는 Keycloak `sub`입니다.
 - 실제 접속 기록이 있는 계정만 조회합니다. `ACTIVE` 계정의 `dormantAt`은 `null`입니다. 조회에서는 계정 상태를 변경하지 않습니다.
-- 기존 수동 삭제 API의 별도 키, 확인 이메일, 로컬 연결 ID 계약은 유지됩니다. 새 조회 응답의 `id`를 수동 삭제 API에 전달하면 안 됩니다.
+- 수동 삭제 API(`POST /monitoring/v1/inactive-accounts/delete`)는 기존처럼 별도 삭제 키와 확인 이메일을 요구하며, 로컬 연결 ID와 조회 응답의 Keycloak `sub`(`id`)를 모두 받습니다. 관리자 콘솔은 공유 키 없이 `POST /api/admin/metrics/inactive/delete`를 사용합니다.
 
 PostgreSQL 통합 테스트는 API 빌드 후 격리된 테스트 DB의 URL을 `DORMANCY_TEST_DATABASE_URL`에 지정하고 `node --test apps/api/test/account-dormancy.test.cjs`로 실행합니다.
 
