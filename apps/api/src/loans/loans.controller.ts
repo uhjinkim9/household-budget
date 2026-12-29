@@ -33,7 +33,7 @@ import {
 } from "class-validator";
 import {DataSource} from "typeorm";
 import {AuthUser} from "../auth/auth-user.decorator";
-import {recordActivity} from "../monitoring/record-activity";
+import {recordActivity} from "../admin/record-activity";
 import {WorkspaceAccessService} from "../workspaces/workspace-access.service";
 
 const datePattern = /^[1-9]\d{3}-\d{2}-\d{2}$/;

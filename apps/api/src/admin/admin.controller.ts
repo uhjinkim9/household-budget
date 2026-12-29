@@ -24,7 +24,6 @@ import { AdminService } from "./admin.service";
 
 /**
  * 씀씀이표 관리자 콘솔 API.
- * 기존 Curation Space(/monitoring/v1)는 호환을 위해 유지하고, 이 경로는
  * Keycloak 관리자(mercury-admin)의 앱 세션으로만 접근한다.
  */
 @Controller("admin")
