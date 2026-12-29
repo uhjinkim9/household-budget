@@ -30,7 +30,7 @@ npm run dev
 - `GET /api/auth/oidc/login`: state, nonce, PKCE verifier 생성 후 Keycloak 이동
 - `GET /auth/callback`: Next callback 브리지
 - `GET /api/auth/oidc/callback`: code 교환, 토큰 검증, Identity 동기화
-- `POST /api/auth/oidc/link-account`: 기존 비밀번호 재확인 및 계정 연결
+- `POST /api/auth/oidc/link-account`: 기존 비밀번호 재확인 및 계정 연결 (연결 전에 요청했던 `returnUrl`로 복귀)
 - `POST /api/auth/refresh`: 앱 쿠키와 OIDC 세션 갱신
 - `POST /api/auth/logout`: 로컬 세션 삭제 및 Keycloak RP-initiated logout URL 반환
 - `GET /api/users/me`: 현재 공유가계부 사용자 조회
@@ -39,7 +39,7 @@ npm run dev
 
 1. 기존 로그인과 OIDC 로그인을 병행한다.
 2. OIDC `sub`가 이미 연결되어 있으면 기존 `users.id`로 로그인한다.
-3. 같은 이메일의 기존 회원이 있으면 `PENDING` 연결만 만들고 자동 병합하지 않는다.
+3. 같은 이메일의 기존 회원이 있으면 `PENDING` 연결만 만들고 자동 병합하지 않는다. 이 사용자가 아직 소유권이 확인되지 않은 연결(`PENDING`·`FAILED` 등)로 묶여 있으면 그 연결을 현재 중앙 계정으로 다시 귀속한다. 이미 다른 Mercury 계정에 `LINKED`로 연결되어 있으면 새 연결을 만들지 않는다. 다만 기존 연결도 같은 이메일로 만들어졌고 현재 계정의 이메일이 검증되어 있으면(Keycloak 계정 재생성 등으로 `sub`만 바뀐 경우) 기존 연결을 현재 `sub`로 옮기고 이전 `sub`의 OIDC 세션을 정리한다. 그 밖의 다른 중앙 계정은 409 안내로 차단한다.
 4. 기존 비밀번호 확인 후 서버가 Identity 내부 연결 API를 멱등성 키와 함께 호출한다.
 5. 외부 연결 성공 후 하나의 DB 트랜잭션에서 연결 및 이전 상태를 완료한다.
 6. 신규 이메일이며 `email_verified=true`이면 새 로컬 사용자와 OIDC 연결을 생성한다.
@@ -71,7 +71,7 @@ Identity 내부 연결 API가 준비되지 않았다면 `MERCURY_IDENTITY_ACCOUN
 
 - state/nonce 불일치 및 만료 code: 로그인 거부 후 로그인 화면으로 복귀
 - Identity API 동기화 실패: 로컬 사용자/연결을 만들기 전에 callback 실패
-- 다른 중앙 계정에 연결된 기존 회원: unique 제약과 사전 검사로 차단
+- 다른 중앙 계정에 연결된 기존 회원: 사전 검사로 차단하고, 동시 콜백 경합으로 유니크 제약에 부딪히면 한 번 다시 해석한다
 - 연결 중 외부 API 실패: `FAILED` 상태와 오류 기록, 앱 로그인 발급 안 함
 - OIDC Refresh Token 만료 또는 Keycloak 갱신 거부: 앱 Refresh도 401 처리
 - 브라우저의 동시 401: 프론트에서 Refresh 요청을 하나로 합쳐 처리

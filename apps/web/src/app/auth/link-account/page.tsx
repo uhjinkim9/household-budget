@@ -2,6 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+
+function safeReturnUrl(value: string | null) {
+  if (!value || !/^\/(?!\/)/.test(value) || /[\\\u0000-\u0020]/.test(value)) {
+    return "/home";
+  }
+  return value;
+}
 import { AuthShell } from "@/components/auth/AuthShell";
 import s from "@/components/auth/AuthForm.module.scss";
 import { Button } from "@/components/ui/Button";
@@ -25,7 +32,10 @@ export default function LinkAccountPage() {
         { password: String(form.get("password")) },
       );
       storeSession(session);
-      router.replace("/home");
+      const returnUrl = safeReturnUrl(
+        new URLSearchParams(window.location.search).get("returnUrl"),
+      );
+      router.replace(returnUrl);
     } catch (caught) {
       setError(
         caught instanceof Error
