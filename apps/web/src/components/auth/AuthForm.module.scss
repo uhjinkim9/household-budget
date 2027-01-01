@@ -11,6 +11,15 @@
   color: $red;
   font-size: 13px;
 }
+.notice {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: $mint;
+  color: $green;
+  font-size: 13px;
+  line-height: 1.55;
+}
 .options {
   display: flex;
   justify-content: space-between;

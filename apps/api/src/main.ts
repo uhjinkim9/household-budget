@@ -8,6 +8,9 @@ import { resolveWebUrl } from "./config/public-url.util";
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const AUTH_RATE_LIMIT = 30;
 const API_RATE_LIMIT = 180;
+// 계정 삭제처럼 되돌릴 수 없는 요청은 IP당 분당 5회로 제한한다.
+const ACCOUNT_DELETE_RATE_LIMIT = 5;
+const ACCOUNT_DELETE_PATH = "/api/users/me";
 const RATE_LIMIT_EXCLUDED_PATHS = ["/api/health", "/api/metrics"];
 
 interface RateLimitEntry {
@@ -41,9 +44,16 @@ function createRateLimiter() {
       return;
     }
     const isAuth = path === "/api/auth" || path.startsWith("/api/auth/");
-    const limit = isAuth ? AUTH_RATE_LIMIT : API_RATE_LIMIT;
+    const isAccountDelete =
+      req.method === "DELETE" && path === ACCOUNT_DELETE_PATH;
+    const limit = isAuth
+      ? AUTH_RATE_LIMIT
+      : isAccountDelete
+        ? ACCOUNT_DELETE_RATE_LIMIT
+        : API_RATE_LIMIT;
     const ip = req.ip ?? req.socket?.remoteAddress ?? "unknown";
-    const key = `${isAuth ? "auth" : "api"}:${ip}`;
+    const bucket = isAuth ? "auth" : isAccountDelete ? "account-delete" : "api";
+    const key = `${bucket}:${ip}`;
     const now = Date.now();
 
     let entry = buckets.get(key);

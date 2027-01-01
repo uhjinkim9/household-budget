@@ -1,0 +1,166 @@
+@use "../../styles/tokens" as *;
+
+.card {
+  @include card;
+  max-width: 760px;
+  margin-top: 18px;
+  padding: 28px;
+  border-color: #efc9c7;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: $red;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.warning {
+  padding: 14px 16px;
+  border-radius: $radius-sm;
+  background: #fbe9e7;
+  color: #7d322e;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.warningTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.warning ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.warning li + li {
+  margin-top: 4px;
+}
+
+.note {
+  margin: 12px 0 0;
+  color: $muted;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.note a {
+  color: $green;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.openButton {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 18px;
+  border: 1px solid #efc9c7;
+  border-radius: $radius-sm;
+  background: #fff;
+  color: $red;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.18s ease;
+
+  &:hover {
+    background: #fbe9e7;
+  }
+}
+
+.confirmBox {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #efc9c7;
+  border-radius: $radius-sm;
+  background: #fdf3f2;
+}
+
+.confirmLabel {
+  display: block;
+  color: #7d322e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.confirmLabel b {
+  font-weight: 800;
+}
+
+.confirmInput {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #efc9c7;
+  border-radius: $radius-sm;
+  background: #fff;
+  color: $ink;
+  font-size: 14px;
+  outline: none;
+
+  &::placeholder {
+    color: #c4b3b1;
+  }
+
+  &:focus {
+    border-color: $red;
+  }
+}
+
+.error {
+  margin: 8px 0 0;
+  color: $red;
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cancelButton,
+.deleteButton {
+  flex: 1;
+  min-height: 40px;
+  border-radius: $radius-sm;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cancelButton {
+  border: 1px solid $line;
+  background: #fff;
+  color: $muted;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.deleteButton {
+  border: 0;
+  background: $red;
+  color: #fff;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+@media (max-width: 500px) {
+  .card {
+    padding: 20px;
+  }
+}

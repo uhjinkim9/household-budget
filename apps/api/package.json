@@ -14,6 +14,7 @@
     "test:loans": "npm run build && node --test test/loans.test.cjs",
     "test:loan-reminder-export": "npm run build && node --test test/loan-reminder-export.test.cjs",
     "test:admin": "npm run build && node --test test/admin.test.cjs",
+    "test:account-deletion": "npm run build && node --test test/account-deletion.test.cjs",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert"
   },

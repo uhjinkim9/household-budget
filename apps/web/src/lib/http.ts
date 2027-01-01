@@ -31,8 +31,12 @@ export const REQUEST_TIMEOUT_MESSAGE =
 
 let refreshPromise: Promise<boolean> | null = null;
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response = await fetchWithAccessToken(path, init);
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+): Promise<T> {
+  let response = await fetchWithAccessToken(path, init, timeoutMs);
   if (response.status === 401) {
     await rejectDormant(response);
     const refreshed = await refreshAccessToken();
@@ -40,7 +44,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       expireSession();
       throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
     }
-    response = await fetchWithAccessToken(path, init);
+    response = await fetchWithAccessToken(path, init, timeoutMs);
     if (response.status === 401) {
       await rejectDormant(response);
       expireSession();
@@ -104,15 +108,23 @@ export function removeStoredSession() {
   window.dispatchEvent(new Event("budget:session-change"));
 }
 
-async function fetchWithAccessToken(path: string, init?: RequestInit) {
-  return fetchWithTimeout(`${requireApiBase()}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
+async function fetchWithAccessToken(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+) {
+  return fetchWithTimeout(
+    `${requireApiBase()}${path}`,
+    {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
     },
-  });
+    timeoutMs,
+  );
 }
 
 async function fetchWithTimeout(
