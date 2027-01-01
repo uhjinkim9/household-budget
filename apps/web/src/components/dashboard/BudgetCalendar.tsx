@@ -10,6 +10,7 @@ import {
   type DropdownActionPayload,
 } from "calendar-mercury-lab";
 import { api } from "@/lib/api";
+import { monthKeyFromCalendarTitle } from "@/lib/dashboard-month";
 import { CALENDAR_RECURRING_YEAR_OFFSETS } from "@/lib/date-parser";
 import { businessDayOccurrence, occurrenceInMonth } from "@/lib/recurring-transaction";
 import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
@@ -44,7 +45,7 @@ export function BudgetCalendar({
   notes,
   onCreateNote,
   onSelectNote,
-  onYearChange,
+  onMonthChange,
   disableRemoteHolidays = false,
 }: {
   items: Transaction[];
@@ -60,13 +61,20 @@ export function BudgetCalendar({
   notes: DailyNote[];
   onCreateNote: (date: string) => void;
   onSelectNote: (note: DailyNote) => void;
-  /** 캘린더가 표시하는 연도가 바뀔 때 알립니다(대시보드 조회 기간 동기화용) */
-  onYearChange?: (year: number) => void;
+  /** 캘린더가 표시하는 달(YYYY-MM)이 바뀔 때 알립니다(대시보드 요약·조회 기간 동기화용) */
+  onMonthChange?: (month: string) => void;
   /** 공휴일 API를 호출하지 않고 체험용으로만 쓸 때 true (데모 화면) */
   disableRemoteHolidays?: boolean;
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
+  const onMonthChangeRef = useRef(onMonthChange);
+  onMonthChangeRef.current = onMonthChange;
+  const reportMonth = useCallback((date: string) => {
+    const month = date.slice(0, 7);
+    setCalendarYear(Number(month.slice(0, 4)));
+    onMonthChangeRef.current?.(month);
+  }, []);
   const queryClient = useQueryClient();
   const fetchHolidays = useCallback(
     (year: number) =>
@@ -120,6 +128,21 @@ export function BudgetCalendar({
       unregister?.();
     };
   }, []);
+
+  useEffect(() => {
+    const title = panelRef.current?.querySelector<HTMLElement>(".kc-toolbar__title");
+    if (!title) return;
+    // 연 보기에서 월을 클릭하면 라이브러리가 onNavigate를 부르지 않고 표시 달만 바꿉니다.
+    // 툴바 제목("2027년 5월")을 읽어 선택 달을 항상 캘린더 표시와 맞춥니다.
+    const syncVisibleMonth = () => {
+      const month = monthKeyFromCalendarTitle(title.textContent ?? "");
+      if (month) reportMonth(`${month}-01`);
+    };
+    const observer = new MutationObserver(syncVisibleMonth);
+    observer.observe(title, { childList: true, characterData: true, subtree: true });
+    return () => observer.disconnect();
+  }, [reportMonth]);
+
   const [duplicatePicker, setDuplicatePicker] = useState<{
     date: string;
     events: CalendarEvent[];
@@ -293,11 +316,7 @@ export function BudgetCalendar({
           { id: "NOTE", name: "메모", color: "#f4df9d" },
         ]}
         onViewChange={onViewChange}
-        onNavigate={(date) => {
-          const year = Number(date.slice(0, 4));
-          setCalendarYear(year);
-          onYearChange?.(year);
-        }}
+        onNavigate={reportMonth}
         onEventClick={selectEvent}
         onDropdownAction={dropdownAction}
         renderDropdown={menu}

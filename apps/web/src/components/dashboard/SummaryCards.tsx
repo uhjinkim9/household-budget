@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { monthDisplayName, summaryTransactionsHref } from "@/lib/dashboard-month";
 import s from "./SummaryCards.module.scss";
 
 const money = (value: number) => `${value.toLocaleString("ko-KR")}원`;
@@ -9,6 +10,8 @@ export function SummaryCards({
   spent,
   fixed,
   variable,
+  month,
+  currentMonth,
   onBalanceClick,
 }: {
   balance: number;
@@ -16,36 +19,46 @@ export function SummaryCards({
   spent: number;
   fixed: number;
   variable: number;
+  /** 캘린더에서 보고 있는 달(YYYY-MM). 소비·정기·일반 카드가 이 달을 기준으로 바뀝니다. */
+  month: string;
+  /** 오늘이 속한 달(YYYY-MM). 라벨을 "이번 달"로 표시할지 정하는 데 씁니다. */
+  currentMonth: string;
   onBalanceClick?: () => void;
 }) {
+  const monthName = monthDisplayName(month, currentMonth);
+  const isCurrentMonth = month === currentMonth;
   const data = [
     {
       label: "현재 예산",
       value: money(balance),
       hint: budgetPeriod ? `예산 주기 · ${budgetPeriod}` : "오늘까지의 지출과 출금 반영",
       tone: "balance",
-      type: "BALANCE",
+      type: "BALANCE" as const,
+      href: null,
     },
     {
-      label: "이번 달 소비",
+      label: `${monthName} 소비`,
       value: money(spent),
       hint: "정기 + 일반 지출",
       tone: "spent",
-      type: "SPENDING",
+      type: "SPENDING" as const,
+      href: summaryTransactionsHref("SPENDING", month),
     },
     {
-      label: "정기 지출",
+      label: isCurrentMonth ? "정기 지출" : `${monthName} 정기 지출`,
       value: money(fixed),
       hint: "매월 반복되는 지출",
       tone: "fixed",
-      type: "FIXED",
+      type: "FIXED" as const,
+      href: summaryTransactionsHref("FIXED", month),
     },
     {
-      label: "일반 지출",
+      label: isCurrentMonth ? "일반 지출" : `${monthName} 일반 지출`,
       value: money(variable),
-      hint: "이번 달 변동 지출",
+      hint: `${monthName} 변동 지출`,
       tone: "variable",
-      type: "VARIABLE",
+      type: "VARIABLE" as const,
+      href: summaryTransactionsHref("VARIABLE", month),
     },
   ];
 
@@ -75,11 +88,7 @@ export function SummaryCards({
             </button>
           );
         return (
-          <Link
-            href={`/transactions?type=${item.type}`}
-            key={item.label}
-            className={s.card}
-          >
+          <Link href={item.href ?? "/transactions"} key={item.label} className={s.card}>
             {content}
           </Link>
         );

@@ -13,7 +13,6 @@ import { TransactionModal } from "@/components/dashboard/TransactionModal";
 import { DailyNoteModal } from "@/components/dashboard/DailyNoteModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DeleteTransactionConfirm } from "@/components/dashboard/DeleteTransactionConfirm";
-import { occurrenceInMonth } from "@/lib/recurring-transaction";
 import { TransactionCreatedToast } from "@/components/ui/TransactionCreatedToast";
 import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
@@ -21,16 +20,23 @@ import type { DailyNote, RecurrenceDeleteScope, Transaction, TransactionType } f
 import {
   calendarDataRange,
   formatBudgetPeriod,
-  monthBounds,
   toLocalDateString,
 } from "@/lib/date-parser";
+import {
+  currentMonthKey,
+  monthBoundsFromKey,
+  monthDisplayName,
+  summarizeMonthSpending,
+} from "@/lib/dashboard-month";
 import s from "./page.module.scss";
 export default function Dashboard() {
   const router = useRouter();
-  // 캘린더가 보여 주는 연도. 캘린더의 이전/다음 이동에 맞춰 조회 기간을 옮깁니다.
-  const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
+  // 캘린더가 보고 있는 달(YYYY-MM). 상단 요약 카드와 카드 사용액 위젯이 함께 이 달을 따릅니다.
+  const todayMonth = currentMonthKey();
+  const [selectedMonth, setSelectedMonth] = useState(todayMonth);
+  // 캘린더에 표시된 달의 연도 기준 전년~다음 해를 조회합니다(연도 경계 이동 대비).
+  const calendarYear = Number(selectedMonth.slice(0, 4));
   const range = calendarDataRange(calendarYear),
-    currentMonth = monthBounds(),
     qc = useQueryClient();
   const {
     data: workspace,
@@ -103,24 +109,11 @@ export default function Dashboard() {
   const [budgetBreakdownOpen, setBudgetBreakdownOpen] = useState(false);
   const [recordDate, setRecordDate] = useState<string | null>(null);
   const [createdTransaction, setCreatedTransaction] = useState<Transaction | null>(null);
-  const monthlyItems = useMemo(() => {
-    const occursThisMonth = (item: Transaction) =>
-      item.recurrenceRule === "MONTHLY"
-        ? Boolean(occurrenceInMonth(item, currentMonth.from))
-        : item.date >= currentMonth.from && item.date <= currentMonth.to;
-    return items.filter(occursThisMonth);
-  }, [items, currentMonth.from, currentMonth.to]);
-  const summary = useMemo(() => {
-    return {
-      balance: balanceData?.balance ?? 0,
-      fixed: monthlyItems
-        .filter((item) => item.type === "FIXED")
-        .reduce((sum, item) => sum + Number(item.amount), 0),
-      variable: monthlyItems
-        .filter((item) => item.type === "VARIABLE")
-        .reduce((sum, item) => sum + Number(item.amount), 0),
-    };
-  }, [monthlyItems, balanceData]);
+  const selectedMonthBounds = monthBoundsFromKey(selectedMonth);
+  const summary = useMemo(
+    () => summarizeMonthSpending(items, selectedMonth),
+    [items, selectedMonth],
+  );
   function start(t: TransactionType, d = date) {
     setNoteDate(null);
     setSelectedNote(null);
@@ -258,11 +251,13 @@ export default function Dashboard() {
           </div>
         </header>
         <SummaryCards
-          balance={summary.balance}
+          balance={balanceData?.balance ?? 0}
           budgetPeriod={balanceData?.budgetPeriod ? formatBudgetPeriod(balanceData.budgetPeriod) : undefined}
-          spent={summary.fixed + summary.variable}
+          spent={summary.spent}
           fixed={summary.fixed}
           variable={summary.variable}
+          month={selectedMonth}
+          currentMonth={todayMonth}
           onBalanceClick={() => setBudgetBreakdownOpen(true)}
         />
         <div className={s.sectionTitle}>
@@ -277,7 +272,7 @@ export default function Dashboard() {
             items={items}
             view={view}
             onViewChange={setView}
-            onYearChange={setCalendarYear}
+            onMonthChange={setSelectedMonth}
             onCreate={start}
             onChooseRecord={setRecordDate}
             onSelect={(transaction) => {
@@ -318,8 +313,9 @@ export default function Dashboard() {
             <CardPerformance
               cards={methods.filter((x) => x.type.includes("CARD"))}
               items={items}
-              monthFrom={currentMonth.from}
-              monthTo={currentMonth.to}
+              monthFrom={selectedMonthBounds.from}
+              monthTo={selectedMonthBounds.to}
+              periodName={monthDisplayName(selectedMonth, todayMonth)}
             />
           </aside>
         </div>

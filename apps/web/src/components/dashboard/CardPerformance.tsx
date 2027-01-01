@@ -7,19 +7,22 @@ export function CardPerformance({
   items,
   monthFrom,
   monthTo,
+  periodName,
 }: {
   cards: PaymentMethod[];
   items: Transaction[];
   monthFrom: string;
   monthTo: string;
+  /** 위젯 제목에 쓸 기간 이름: "이번 달" 또는 "2026년 12월" */
+  periodName: string;
 }) {
   const usages = summarizeCardUsage(cards, items, monthFrom, monthTo);
   return (
     <section className={s.panel}>
       <header>
         <div>
-          <h2>이번 달 카드 사용액</h2>
-          <p>이번 달 목표 달성 현황이에요</p>
+          <h2>{periodName} 카드 사용액</h2>
+          <p>{periodName} 목표 달성 현황이에요</p>
         </div>
         <Link href="/payment-methods">카드·현금 관리</Link>
       </header>
@@ -31,7 +34,7 @@ export function CardPerformance({
               key={card.id}
               className={s.cardRow}
               href={cardUsageHref(card.id, monthFrom)}
-              aria-label={`${card.name} 이번 달 사용 내역 보기`}
+              aria-label={`${card.name} ${periodName} 사용 내역 보기`}
             >
               <div className={s.cardIcon}>▰</div>
               <div className={s.info}>
