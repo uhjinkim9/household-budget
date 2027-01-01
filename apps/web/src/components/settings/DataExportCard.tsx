@@ -118,7 +118,11 @@ export function DataExportCard() {
   }
 
   return (
-    <section className={s.card} aria-labelledby="data-export-title">
+    <section
+      id="data-export"
+      className={s.card}
+      aria-labelledby="data-export-title"
+    >
       <p className={s.eyebrow}>DATA</p>
       <h2 id="data-export-title">데이터 내보내기 · 가져오기</h2>
       <p className={s.lead}>

@@ -82,7 +82,7 @@ export function DeleteAccountCard() {
       </p>
       <p className={s.note}>
         필요한 기록이 있다면 탈퇴 전에{" "}
-        <Link href="/settings">데이터 내보내기 · 가져오기</Link>에서 JSON 파일로
+        <a href="#data-export">데이터 내보내기 · 가져오기</a>에서 JSON 파일로
         먼저 보관해 주세요. CSV 거래 내역은{" "}
         <Link href="/settings/workspaces">가계 관리</Link>에서 내려받을 수
         있어요.
