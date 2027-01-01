@@ -19,15 +19,17 @@ import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
 import type { DailyNote, RecurrenceDeleteScope, Transaction, TransactionType } from "@/lib/types";
 import {
+  calendarDataRange,
   formatBudgetPeriod,
   monthBounds,
   toLocalDateString,
-  yearBounds,
 } from "@/lib/date-parser";
 import s from "./page.module.scss";
 export default function Dashboard() {
   const router = useRouter();
-  const range = yearBounds(),
+  // 캘린더가 보여 주는 연도. 캘린더의 이전/다음 이동에 맞춰 조회 기간을 옮깁니다.
+  const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
+  const range = calendarDataRange(calendarYear),
     currentMonth = monthBounds(),
     qc = useQueryClient();
   const {
@@ -41,9 +43,11 @@ export default function Dashboard() {
   const workspaceId = workspace?.id ?? "";
   const balanceAsOf = toLocalDateString();
   const { data: transactionData } = useQuery({
-    queryKey: ["transactions", workspaceId, range],
+    queryKey: ["transactions", workspaceId, "dashboard", range.from, range.to],
     queryFn: () => api.transactions(workspaceId, range.from, range.to),
     enabled: Boolean(workspaceId),
+    // 연도 이동으로 조회 기간이 바뀌는 동안 이전 목록을 유지해 캘린더가 잠시 비지 않게 합니다.
+    placeholderData: (previous) => previous,
   });
   const items = useMemo(() => {
     const source = Array.isArray(transactionData) ? transactionData : [];
@@ -58,6 +62,7 @@ export default function Dashboard() {
     queryKey: ["daily-notes", workspaceId, range.from, range.to],
     queryFn: () => api.dailyNotes(workspaceId, range.from, range.to),
     enabled: Boolean(workspaceId && workspace?.role !== "VIEWER"),
+    placeholderData: (previous) => previous,
   });
   const notes = Array.isArray(noteData) ? noteData : [];
   const { data: methodData } = useQuery({
@@ -272,6 +277,7 @@ export default function Dashboard() {
             items={items}
             view={view}
             onViewChange={setView}
+            onYearChange={setCalendarYear}
             onCreate={start}
             onChooseRecord={setRecordDate}
             onSelect={(transaction) => {

@@ -10,6 +10,7 @@ import {
   type DropdownActionPayload,
 } from "calendar-mercury-lab";
 import { api } from "@/lib/api";
+import { CALENDAR_RECURRING_YEAR_OFFSETS } from "@/lib/date-parser";
 import { businessDayOccurrence, occurrenceInMonth } from "@/lib/recurring-transaction";
 import type { DailyNote, Transaction, TransactionType } from "@/lib/types";
 import { Button } from "../ui/Button";
@@ -43,6 +44,7 @@ export function BudgetCalendar({
   notes,
   onCreateNote,
   onSelectNote,
+  onYearChange,
   disableRemoteHolidays = false,
 }: {
   items: Transaction[];
@@ -58,6 +60,8 @@ export function BudgetCalendar({
   notes: DailyNote[];
   onCreateNote: (date: string) => void;
   onSelectNote: (note: DailyNote) => void;
+  /** 캘린더가 표시하는 연도가 바뀔 때 알립니다(대시보드 조회 기간 동기화용) */
+  onYearChange?: (year: number) => void;
   /** 공휴일 API를 호출하지 않고 체험용으로만 쓸 때 true (데모 화면) */
   disableRemoteHolidays?: boolean;
 }) {
@@ -146,14 +150,16 @@ export function BudgetCalendar({
       : undefined,
     };
     if (item.type !== "FIXED" || item.recurrenceRule !== "MONTHLY") return [event];
-    return Array.from({ length: 36 }, (_, index) => {
-      const year = calendarYear - 1 + Math.floor(index / 12);
-      const month = String(index % 12 + 1).padStart(2, "0");
-      const scheduled = occurrenceInMonth(item, `${year}-${month}-01`);
-      if (!scheduled) return [];
-      const date = item.rollToBusinessDay ? businessDayOccurrence(scheduled, holidayDates) : scheduled;
-      return [{ ...event, id: `${item.id}_${scheduled}`, start: date, end: date, recurrence: undefined }];
-    }).flat();
+    return CALENDAR_RECURRING_YEAR_OFFSETS.flatMap((offset) =>
+      Array.from({ length: 12 }, (_, index) => index + 1).flatMap((monthNumber) => {
+        const year = calendarYear + offset;
+        const month = String(monthNumber).padStart(2, "0");
+        const scheduled = occurrenceInMonth(item, `${year}-${month}-01`);
+        if (!scheduled) return [];
+        const date = item.rollToBusinessDay ? businessDayOccurrence(scheduled, holidayDates) : scheduled;
+        return [{ ...event, id: `${item.id}_${scheduled}`, start: date, end: date, recurrence: undefined }];
+      }),
+    );
   });
   const noteEvents: CalendarEvent[] = notes.map((note) => ({
     id: `note:${note.id}`,
@@ -287,7 +293,11 @@ export function BudgetCalendar({
           { id: "NOTE", name: "메모", color: "#f4df9d" },
         ]}
         onViewChange={onViewChange}
-        onNavigate={(date) => setCalendarYear(Number(date.slice(0, 4)))}
+        onNavigate={(date) => {
+          const year = Number(date.slice(0, 4));
+          setCalendarYear(year);
+          onYearChange?.(year);
+        }}
         onEventClick={selectEvent}
         onDropdownAction={dropdownAction}
         renderDropdown={menu}

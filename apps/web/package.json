@@ -10,7 +10,8 @@
     "test:card-usage": "tsc src/lib/card-usage.ts src/lib/recurring-transaction.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/card-usage.test.cjs",
     "test:category-pace": "tsc src/lib/category-pace.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/category-pace.test.cjs",
     "test:demo": "tsc src/lib/demo.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/demo.test.cjs",
-    "test:admin-format": "tsc src/lib/adminFormat.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --skipLibCheck --strict && node --test test/admin-format.test.mjs"
+    "test:admin-format": "tsc src/lib/adminFormat.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --skipLibCheck --strict && node --test test/admin-format.test.mjs",
+    "test:calendar-range": "tsc src/lib/date-parser.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --skipLibCheck --strict && node --test test/calendar-range.test.cjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.0",
