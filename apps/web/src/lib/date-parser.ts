@@ -53,6 +53,28 @@ export function yearBounds(date = new Date()) {
   };
 }
 
+/**
+ * 가계 캘린더가 정기 지출 회차를 펼쳐 보여 주는 표시 연도 기준 오프셋(전년·당해·다음 해).
+ * 캘린더는 이 세 해에 걸쳐 반복 지출을 그리고, 사용자는 연도 경계를 넘어 달을 이동할 수 있습니다.
+ */
+export const CALENDAR_RECURRING_YEAR_OFFSETS = [-1, 0, 1] as const;
+
+/**
+ * 대시보드(/home)가 거래·메모를 조회해야 하는 기간.
+ * 캘린더에서 이동할 수 있는 달(표시 연도의 전년~다음 해)을 모두 덮어야
+ * 새해가 되어도 이전 연도의 일시 지출·메모가 캘린더에서 사라지지 않습니다.
+ */
+export function calendarDataRange(calendarYear: number) {
+  const first = calendarYear + CALENDAR_RECURRING_YEAR_OFFSETS[0];
+  const last =
+    calendarYear +
+    CALENDAR_RECURRING_YEAR_OFFSETS[CALENDAR_RECURRING_YEAR_OFFSETS.length - 1];
+  return {
+    from: `${first}-01-01`,
+    to: `${last}-12-31`,
+  };
+}
+
 /** YYYY-MM-DD → M월 D일 */
 export function formatDate(date: string) {
   const [, month, day] = date.slice(0, 10).split('-');
