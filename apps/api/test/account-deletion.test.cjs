@@ -133,6 +133,7 @@ test("solo workspace is deleted in FK-safe order, then the account rows", async 
     "DELETE FROM refresh_sessions",
     "DELETE FROM oidc_sessions",
     "DELETE FROM user_access_logs",
+    "DELETE FROM popup_notice_dismissal WHERE user_id = $1",
     "DELETE FROM mercury_usage_activity",
     "DELETE FROM user_identity_links",
     "DELETE FROM users WHERE id = $1",
@@ -157,6 +158,10 @@ test("solo workspace is deleted in FK-safe order, then the account rows", async 
       );
     }
   }
+  const dismissalDelete = statements[
+    findIndex(statements, "DELETE FROM popup_notice_dismissal WHERE user_id = $1")
+  ];
+  assert.deepEqual(dismissalDelete.params, [USER_ID]);
   const linkDelete = statements[findIndex(statements, "DELETE FROM user_identity_links")];
   assert.deepEqual(linkDelete.params, [USER_ID]);
   const userDelete = statements[accountOrder.at(-1)];
@@ -218,6 +223,7 @@ test("shared workspace keeps its data when a general member leaves", async () =>
 
   // 계정에 딸린 것들은 그대로 정리된다.
   assert.ok(findIndex(statements, "DELETE FROM refresh_sessions") > 0);
+  assert.ok(findIndex(statements, "DELETE FROM popup_notice_dismissal WHERE user_id = $1") > 0);
   assert.ok(findIndex(statements, "DELETE FROM user_identity_links") > 0);
   assert.ok(findIndex(statements, "DELETE FROM users WHERE id = $1") > 0);
 });

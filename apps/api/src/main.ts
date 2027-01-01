@@ -5,7 +5,9 @@ import { json, urlencoded } from "express";
 import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
 import {
+  isAdminNoticeBodyRequest,
   isWorkspaceImportRequest,
+  NOTICE_ADMIN_BODY_LIMIT_BYTES,
   RATE_LIMIT_EXCLUDED_PATHS,
   rateLimitPolicy,
   rateLimitPath,
@@ -114,6 +116,36 @@ async function bootstrap() {
           statusCode: 400,
           message:
             "JSON 파일을 읽을 수 없어요. 씀씀이표에서 내보낸 JSON 파일인지 확인해 주세요.",
+        });
+        return;
+      }
+      next(error);
+    });
+  });
+  // 어드민 팝업 공지 저장은 썸네일 data URL(최대 700,000자)을 담으므로 2MB까지 받는다.
+  const noticeJsonParser = json({ limit: NOTICE_ADMIN_BODY_LIMIT_BYTES });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!isAdminNoticeBodyRequest(req.method, req.originalUrl ?? req.url)) {
+      next();
+      return;
+    }
+    noticeJsonParser(req, res, (error?: unknown) => {
+      if (!error) {
+        next();
+        return;
+      }
+      const status = (error as { status?: number }).status;
+      if (status === 413) {
+        res.status(413).json({
+          statusCode: 413,
+          message: "요청 본문이 너무 커요. 썸네일은 500KB 이하 이미지를 올려 주세요.",
+        });
+        return;
+      }
+      if (status === 400) {
+        res.status(400).json({
+          statusCode: 400,
+          message: "요청 본문을 읽을 수 없어요. JSON 형식을 확인해 주세요.",
         });
         return;
       }

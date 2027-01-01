@@ -4,6 +4,7 @@
  * mercury-admin을 확인한 뒤에만 데이터를 돌려준다.
  */
 import { API_BASE } from "./http";
+import type { NoticeDraftInput } from "@/lib/noticeFormat";
 
 export type AdminMe = {
   admin: true;
@@ -83,6 +84,25 @@ export type AdminPresence =
     }
   | { status: "forbidden" | "unauthorized" | "unavailable" };
 
+export type AdminNotice = {
+  id: string;
+  title: string;
+  body: string;
+  thumbnailUrl: string | null;
+  startsAt: string;
+  endsAt: string;
+  allowHideDay: boolean;
+  allowHideWeek: boolean;
+  isActive: boolean;
+  priority: number;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminNotices = { notices: AdminNotice[] };
+
 export class AdminRequestError extends Error {
   constructor(
     readonly status: number,
@@ -128,7 +148,7 @@ function refreshAppSession(): Promise<boolean> {
 type AdminRequestOptions = {
   params?: Record<string, string | undefined>;
   signal?: AbortSignal;
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   headers?: Record<string, string>;
   body?: unknown;
 };
@@ -162,15 +182,25 @@ async function adminRequest<T>(
     if (refreshed) response = await fetch(url, init);
   }
   if (!response.ok) {
+    // 서버 검증 오류(Nest의 message)와 403 안내에 있는 이메일을 함께 꺼낸다.
+    const data = (await response.json().catch(() => null)) as
+      | { message?: unknown; email?: unknown }
+      | null;
     let email: string | null = null;
-    if (response.status === 403) {
-      const data = (await response.json().catch(() => null)) as
-        | { email?: unknown }
-        | null;
-      if (typeof data?.email === "string") email = data.email;
-    }
-    throw new AdminRequestError(response.status, undefined, email);
+    if (response.status === 403 && typeof data?.email === "string")
+      email = data.email;
+    let message: string | undefined;
+    if (typeof data?.message === "string" && data.message)
+      message = data.message;
+    else if (
+      Array.isArray(data?.message) &&
+      typeof data.message[0] === "string"
+    )
+      message = data.message[0];
+    throw new AdminRequestError(response.status, message, email);
   }
+  // 204 No Content(공지 삭제)는 본문이 없다.
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -225,5 +255,33 @@ export const adminApi = {
   },
   presence(signal?: AbortSignal) {
     return adminRequest<AdminPresence>("/presence/summary", { signal });
+  },
+  /** 팝업 공지: 관리자만 조회·생성·수정·삭제할 수 있다. */
+  notices(signal?: AbortSignal) {
+    return adminRequest<AdminNotices>("/notices", { signal });
+  },
+  createNotice(input: NoticeDraftInput, signal?: AbortSignal) {
+    return adminRequest<AdminNotice>("/notices", {
+      method: "POST",
+      body: input,
+      signal,
+    });
+  },
+  updateNotice(
+    id: string,
+    input: Partial<NoticeDraftInput>,
+    signal?: AbortSignal,
+  ) {
+    return adminRequest<AdminNotice>(`/notices/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: input,
+      signal,
+    });
+  },
+  deleteNotice(id: string, signal?: AbortSignal) {
+    return adminRequest<void>(`/notices/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      signal,
+    });
   },
 };

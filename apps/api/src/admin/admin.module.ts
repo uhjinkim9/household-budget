@@ -9,5 +9,7 @@ import { AdminService } from "./admin.service";
   imports: [AuthModule],
   controllers: [AdminController],
   providers: [AdminGuard, AdminAuthService, AdminService],
+  // 팝업 공지 관리 API(NoticesModule)도 같은 관리자 가드를 재사용한다.
+  exports: [AdminGuard, AdminAuthService],
 })
 export class AdminModule {}

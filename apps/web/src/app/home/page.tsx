@@ -14,6 +14,7 @@ import { DailyNoteModal } from "@/components/dashboard/DailyNoteModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DeleteTransactionConfirm } from "@/components/dashboard/DeleteTransactionConfirm";
 import { TransactionCreatedToast } from "@/components/ui/TransactionCreatedToast";
+import { HomePopupNotice } from "@/components/notice/HomePopupNotice";
 import { api } from "@/lib/api";
 import { workspaceSettingsApi } from "@/lib/workspace-settings-api";
 import type { DailyNote, RecurrenceDeleteScope, Transaction, TransactionType } from "@/lib/types";
@@ -390,6 +391,8 @@ export default function Dashboard() {
           onDismiss={() => setCreatedTransaction(null)}
         />
       )}
+      {/* 홈(/home)에 들어왔을 때만 어드민 팝업 공지를 조회해 모달로 보여준다. */}
+      <HomePopupNotice />
     </div>
   );
 }
