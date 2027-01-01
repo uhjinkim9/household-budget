@@ -1,0 +1,128 @@
+@use "../../styles/tokens" as *;
+
+.card {
+  @include card;
+  max-width: 760px;
+  margin-top: 18px;
+  padding: 28px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: $green;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.lead {
+  margin: 0;
+  color: $ink;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: $muted;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.block {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid $line;
+}
+
+.block b {
+  display: block;
+  color: $ink;
+  font-size: 14px;
+}
+
+.block p {
+  margin: 5px 0 0;
+  color: $muted;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.actionButton {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 12px;
+  border: 1px solid $line;
+  border-radius: $radius-sm;
+  background: #fff;
+  color: $green;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.18s ease;
+
+  &:hover:not(:disabled) {
+    background: $mint;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.error,
+.success {
+  margin: 10px 0 0;
+  padding: 11px 13px;
+  border-radius: $radius-sm;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.error {
+  background: #fbe9e7;
+  color: $red;
+}
+
+.success {
+  background: $mint;
+  color: $green;
+}
+
+.success p,
+.error p {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.summary {
+  font-weight: 700;
+}
+
+.details {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.details li + li {
+  margin-top: 2px;
+}
+
+.file {
+  display: none;
+}
+
+@media (max-width: 500px) {
+  .card {
+    padding: 20px;
+  }
+}

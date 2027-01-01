@@ -12,7 +12,8 @@
     "test:demo": "tsc src/lib/demo.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/demo.test.cjs",
     "test:admin-format": "tsc src/lib/adminFormat.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --skipLibCheck --strict && node --test test/admin-format.test.mjs",
     "test:calendar-range": "tsc src/lib/date-parser.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --skipLibCheck --strict && node --test test/calendar-range.test.cjs",
-    "test:dashboard-month": "tsc src/lib/dashboard-month.ts src/lib/date-parser.ts src/lib/recurring-transaction.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/dashboard-month.test.cjs"
+    "test:dashboard-month": "tsc src/lib/dashboard-month.ts src/lib/date-parser.ts src/lib/recurring-transaction.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict && node --test test/dashboard-month.test.cjs",
+    "test:export-import": "tsc src/lib/export-import.ts --outDir .test-dist --module commonjs --target es2020 --moduleResolution node --skipLibCheck --strict && node --test test/export-import.test.cjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.0",

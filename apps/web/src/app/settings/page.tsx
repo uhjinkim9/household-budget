@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { currentProfileQuery, profileApi, type Profile } from "@/lib/profile-api";
+import { DataExportCard } from "@/components/settings/DataExportCard";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { readLargeText, saveLargeText } from "@/lib/text-size";
 import s from "./page.module.scss";
@@ -238,6 +239,7 @@ export default function SettingsPage() {
             </Checkbox>
           </section>
         </form>
+        <DataExportCard />
         <DeleteAccountCard />
         {message && (
           <div className={toastStyles.toast} role="status">

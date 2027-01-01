@@ -14,6 +14,7 @@ import { WorkspaceMembershipController } from "./workspace-membership.controller
 import { WorkspaceAccessService } from "./workspace-access.service";
 import { WorkspaceExportController } from "./workspace-export.controller";
 import { WorkspaceExportService } from "./workspace-export.service";
+import { WorkspaceImportService } from "./workspace-import.service";
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -29,6 +30,7 @@ import { WorkspaceExportService } from "./workspace-export.service";
     WorkspaceMembershipService,
     WorkspaceAccessService,
     WorkspaceExportService,
+    WorkspaceImportService,
   ],
   controllers: [
     WorkspaceController,

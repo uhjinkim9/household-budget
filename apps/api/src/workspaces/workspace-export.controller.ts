@@ -1,9 +1,14 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
+  Header,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
   Res,
   UseGuards,
@@ -13,11 +18,15 @@ import type { Response } from "express";
 import { AuthUser } from "../auth/auth-user.decorator";
 import { todayInKorea } from "../notifications/loan-payment-reminder.util";
 import { WorkspaceExportService } from "./workspace-export.service";
+import { WorkspaceImportService } from "./workspace-import.service";
 
 @UseGuards(AuthGuard("jwt"))
 @Controller("workspaces")
 export class WorkspaceExportController {
-  constructor(private readonly exports: WorkspaceExportService) {}
+  constructor(
+    private readonly exports: WorkspaceExportService,
+    private readonly imports: WorkspaceImportService,
+  ) {}
 
   @Get(":id/export")
   async exportWorkspace(
@@ -50,5 +59,21 @@ export class WorkspaceExportController {
       `attachment; filename="household-budget-${today}.json"`,
     );
     res.send(JSON.stringify(payload, null, 2));
+  }
+
+  /**
+   * 내보낸 JSON 파일을 이 가계로 다시 가져온다.
+   * 편집 권한(OWNER·MEMBER)만 사용할 수 있고, 같은 파일을 두 번 올려도
+   * 이미 있는 항목은 건너뛰어 데이터가 중복되지 않는다.
+   */
+  @Post(":id/import")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  importWorkspace(
+    @AuthUser() user: { id: string },
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.imports.importWorkspace(user.id, id, body);
   }
 }

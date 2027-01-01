@@ -13,6 +13,7 @@
     "test:permissions": "npm run build && node --test test/workspace-permissions.test.cjs",
     "test:loans": "npm run build && node --test test/loans.test.cjs",
     "test:loan-reminder-export": "npm run build && node --test test/loan-reminder-export.test.cjs",
+    "test:workspace-import": "npm run build && node --test test/workspace-import.test.cjs",
     "test:admin": "npm run build && node --test test/admin.test.cjs",
     "test:account-deletion": "npm run build && node --test test/account-deletion.test.cjs",
     "test:transaction-list-range": "npm run build && node --test test/transaction-list-range.test.cjs",
