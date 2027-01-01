@@ -12,13 +12,17 @@ import s from "@/components/auth/AuthForm.module.scss";
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (hasSession()) router.replace("/home");
-    const oidcError = new URLSearchParams(window.location.search).get(
-      "oidcError",
-    );
+    const query = new URLSearchParams(window.location.search);
+    const oidcError = query.get("oidcError");
     if (oidcError) setError(oidcError);
+    if (query.get("deleted") === "1")
+      setNotice(
+        "씀씀이표 계정과 모든 데이터가 삭제되었어요. Mercury Lab 통합계정은 그대로이니 다시 로그인하면 새로 시작할 수 있어요.",
+      );
   }, [router]);
 
   function login() {
@@ -55,6 +59,7 @@ export default function LoginPage() {
       }
     >
       <div className={s.form}>
+        {notice && <p className={s.notice} role="status">{notice}</p>}
         {error && <p className={s.error} role="alert">{error}</p>}
         <Button type="button" block className={s.oidc} onClick={login}>
           로그인
