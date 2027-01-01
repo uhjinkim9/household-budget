@@ -1,26 +1,24 @@
 import { RequestMethod, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import { json, urlencoded } from "express";
 import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
+import {
+  isWorkspaceImportRequest,
+  RATE_LIMIT_EXCLUDED_PATHS,
+  rateLimitPolicy,
+  rateLimitPath,
+  WORKSPACE_IMPORT_BODY_LIMIT_BYTES,
+  type RateLimitBucket,
+} from "./common/request-guards";
 import { resolveWebUrl } from "./config/public-url.util";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const AUTH_RATE_LIMIT = 30;
-const API_RATE_LIMIT = 180;
-// 계정 삭제처럼 되돌릴 수 없는 요청은 IP당 분당 5회로 제한한다.
-const ACCOUNT_DELETE_RATE_LIMIT = 5;
-const ACCOUNT_DELETE_PATH = "/api/users/me";
-const RATE_LIMIT_EXCLUDED_PATHS = ["/api/health", "/api/metrics"];
 
 interface RateLimitEntry {
   count: number;
   resetAt: number;
-}
-
-function rateLimitPath(url: string): string {
-  const path = url.split("?")[0].split("#")[0];
-  return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
 
 function createRateLimiter() {
@@ -43,17 +41,13 @@ function createRateLimiter() {
       next();
       return;
     }
-    const isAuth = path === "/api/auth" || path.startsWith("/api/auth/");
-    const isAccountDelete =
-      req.method === "DELETE" && path === ACCOUNT_DELETE_PATH;
-    const limit = isAuth
-      ? AUTH_RATE_LIMIT
-      : isAccountDelete
-        ? ACCOUNT_DELETE_RATE_LIMIT
-        : API_RATE_LIMIT;
+    const policy = rateLimitPolicy(req.method, req.originalUrl ?? req.url);
+    if (!policy) {
+      next();
+      return;
+    }
     const ip = req.ip ?? req.socket?.remoteAddress ?? "unknown";
-    const bucket = isAuth ? "auth" : isAccountDelete ? "account-delete" : "api";
-    const key = `${bucket}:${ip}`;
+    const key: `${RateLimitBucket}:${string}` = `${policy.bucket}:${ip}`;
     const now = Date.now();
 
     let entry = buckets.get(key);
@@ -64,7 +58,7 @@ function createRateLimiter() {
     }
     entry.count += 1;
 
-    if (entry.count > limit) {
+    if (entry.count > policy.limit) {
       const retryAfterSeconds = Math.max(
         1,
         Math.ceil((entry.resetAt - now) / 1000),
@@ -81,7 +75,9 @@ function createRateLimiter() {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // 본문 파서는 아래에서 직접 등록한다. 가져오기 라우트에만 큰 본문 한도를
+  // 주고 나머지 JSON 요청은 Nest 기본 한도(100kb)를 그대로 두기 위해서다.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   app.getHttpAdapter().getInstance().disable("x-powered-by");
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -94,6 +90,38 @@ async function bootstrap() {
     next();
   });
   app.use(createRateLimiter());
+  const importJsonParser = json({ limit: WORKSPACE_IMPORT_BODY_LIMIT_BYTES });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!isWorkspaceImportRequest(req.method, req.originalUrl ?? req.url)) {
+      next();
+      return;
+    }
+    importJsonParser(req, res, (error?: unknown) => {
+      if (!error) {
+        next();
+        return;
+      }
+      const status = (error as { status?: number }).status;
+      if (status === 413) {
+        res.status(413).json({
+          statusCode: 413,
+          message: "파일이 너무 커요. 10MB 이하의 JSON 파일을 선택해 주세요.",
+        });
+        return;
+      }
+      if (status === 400) {
+        res.status(400).json({
+          statusCode: 400,
+          message:
+            "JSON 파일을 읽을 수 없어요. 씀씀이표에서 내보낸 JSON 파일인지 확인해 주세요.",
+        });
+        return;
+      }
+      next(error);
+    });
+  });
+  app.use(json());
+  app.use(urlencoded({ extended: true }));
   app.setGlobalPrefix("api", {
     exclude: [
       { path: "internal/dormancy/run", method: RequestMethod.POST },

@@ -1,3 +1,9 @@
+/** `GET /workspaces/:id/export?format=json`이 만드는 내보내기 JSON의 형식 버전. */
+export const EXPORT_FORMAT_VERSION = 1;
+
+/** 가져오기 요청 본문의 최대 크기(12MB). 화면에서 고르는 파일 상한(10MB)이 재직렬화로 조금 커져도 받는다. */
+export const EXPORT_IMPORT_BODY_LIMIT_BYTES = 12 * 1024 * 1024;
+
 export const TRANSACTION_TYPE_LABELS: Record<string, string> = {
   FIXED: "정기 지출",
   VARIABLE: "일반 지출",
