@@ -1,0 +1,169 @@
+@use "../../styles/tokens" as *;
+
+.backdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(11, 20, 15, 0.42);
+}
+
+.modal {
+  width: min(400px, 100%);
+  min-width: 0;
+  max-width: 100%;
+  max-height: calc(100dvh - 40px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: 22px;
+  box-shadow: $shadow;
+}
+
+.previewBanner {
+  margin: 0;
+  padding: 7px 16px;
+  background: $mint;
+  color: $green;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.thumbnail {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  background: $canvas;
+}
+
+.body {
+  padding: 20px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: $orange;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+
+.title {
+  margin: 4px 0 0;
+  color: $ink;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.text {
+  margin: 12px 0 0;
+  color: #31453a;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ctaRow {
+  margin-top: 18px;
+}
+
+.cta {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: $radius-sm;
+  background: $green;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.4;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.hideOptions {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 14px;
+  background: $canvas;
+}
+
+.oneTime {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: $canvas;
+  color: #4c6456;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.closeButton {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid $line;
+  border-radius: $radius-sm;
+  background: $surface;
+  color: $ink;
+  font-size: 13px;
+  font-weight: 700;
+
+  &:hover {
+    border-color: $green;
+    color: $green;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+@media (max-width: 600px) {
+  .backdrop {
+    align-items: flex-end;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .modal {
+    width: auto;
+    max-width: none;
+    justify-self: stretch;
+    max-height: 92dvh;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+    animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .thumbnail {
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

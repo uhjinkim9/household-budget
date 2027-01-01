@@ -122,6 +122,15 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 - **안내와 한도**: 결과는 `추가 N건 · 건너뜀 N건`과 항목별 요약으로 보여 줍니다. 가져오기는 IP당 분당 5회, 본문 12MB(화면에서 고르는 파일 10MB)까지이며 응답은 `Cache-Control: no-store`로 제공합니다.
 - 가져올 때 결제 수단·저축·거래·대출 상환 기록의 연결 관계는 새 가계 안의 ID로 다시 이어 붙여집니다.
 
+### 11. 홈 팝업 공지
+
+운영자가 등록한 팝업 공지는 로그인 후 홈(`/home`)에 들어올 때 우선순위가 높은 것부터 하나씩 모달로 보입니다. 제목과 본문은 줄바꿈을 유지한 글자 그대로 표시되며 HTML 태그는 실행되지 않습니다.
+
+- **일회용 공지**: ‘하루/일주일 동안 보지 않기’ 선택이 없는 공지는 한 번 닫으면 그 계정에서는 다시 보이지 않습니다(기기를 바꿔도 유지).
+- **기간 숨김 공지**: ‘닫기’ 버튼과 함께 체크박스(**하루 동안 보지 않기**·**일주일 동안 보지 않기**)를 고른 경우에만 그 기간 동안 숨겨집니다. 체크하지 않고 닫거나 ESC·바깥 클릭으로 닫으면 이번 화면에서만 닫힙니다.
+- 공지 조회에 실패하거나 로그인 세션이 없어도 홈 화면은 그대로 사용할 수 있습니다.
+- API: `GET /api/notices/active`(로그인 사용자), `POST /api/notices/:id/dismiss`(본문 `{ mode: 'once' | 'day' | 'week' }`), 응답은 `Cache-Control: no-store`.
+
 ## 로그인 없이 체험하기 (데모)
 
 [데모 화면](https://household-budget.mercury-lab.uk/demo)은 로그인 없이 씀씀이표의 주요 화면을 눌러 볼 수 있는 체험 페이지입니다. 로그인 화면 아래의 **데모 체험하기** 링크로도 들어갈 수 있습니다.
@@ -140,6 +149,7 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 - **조회 화면**: 운영 현황(최근 5분 Mercury 실시간 활동·최근 30일 요약), 사용자 활성도, 가입한 통합 계정, 사용자 접속 기록, 30일 이상 미접속 계정(휴면 상태 포함).
 - **실시간 활동**: 관리자 본인의 Keycloak Access Token으로 Mercury Identity의 `/v1/admin/presence/summary`를 조회하므로 별도의 계정 연결이나 API 키가 필요 없습니다.
 - **비활성 계정 삭제**: 30일 이상 미접속 계정은 관리자 대시보드에서만 삭제합니다. 이메일을 그대로 입력하는 확인 모달과 `X-Mercury-Admin-Action: delete-inactive-account` 헤더를 요구하고, 서버가 `mercury-admin` 권한·이메일 일치·30일 이상 비활성·소유한 가계 없음(`OWNER` 아님)을 트랜잭션 안에서 다시 검증한 뒤 씀씀이표 계정과 로컬 세션을 삭제합니다. Mercury 통합 계정은 유지됩니다.
+- **팝업 공지**: `팝업 공지` 탭에서 홈(`/home`) 팝업 공지를 만들고 고칩니다. 목록은 상태 배지(노출 중·예정·종료·비활성), 우선순위, 숨김 옵션 요약, 노출 기간(KST), CTA, 썸네일 요약을 보여주며 `편집·미리보기·비활성/재활성화·삭제`를 할 수 있습니다. 제목 1~100자, 본문 1~2000자, 노출 기간은 시간대가 있는 ISO 8601 시각으로 `종료 > 시작`이어야 하고, CTA는 라벨(30자 이하)과 URL(`/...` 내부 경로 또는 `https://`)을 함께 입력하거나 함께 비웁니다. 썸네일은 `https://` 주소 또는 브라우저에서 800px·500KB 이하로 자동 압축한 `image/png|jpeg|webp|gif` data URL만 저장하며, 모르는 입력 항목은 400으로 거부합니다. 저장 요청은 IP당 분당 30회, 본문 2MB까지이고 응답은 `Cache-Control: no-store`입니다. 닫기 기록은 계정(`popup_notice_dismissal`)에 저장되고 앱 탈퇴 시 함께 지워집니다.
 - **외부 모니터링 API 없음**: 예전 Curation Space에 사용 지표를 제공하던 `/monitoring/v1/*` 공유 키 API와 `MERCURY_CURATION_MONITORING_API_KEY`는 제거했습니다. 사용 현황 조회와 비활성 계정 삭제는 `/api/admin/*`(Keycloak `mercury-admin`)로만 가능합니다.
 - **캐시**: `/admin` 문서와 `/api/admin/*` 응답은 `Cache-Control: no-store`로 제공합니다. 씀씀이표 웹에는 서비스워커가 등록되지 않아 PWA 캐시가 관리자 경로를 가로채지 않습니다.
 - **환경변수**: 새로 추가해야 하는 환경변수는 없습니다. 기존 `household-budget-oidc` Secret의 `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_REDIRECT_URI`와 `MERCURY_IDENTITY_API_URL`을 그대로 사용합니다.
@@ -153,6 +163,10 @@ Mercury Lab 통합 계정으로 로그인하면 개인 지출과 공유 가계�
 | `GET`    | `/api/admin/metrics/inactive`       | N일 이상 미접속 계정 |
 | `POST`   | `/api/admin/metrics/inactive/delete`| 비활성 계정 영구 삭제 |
 | `GET`    | `/api/admin/presence/summary`       | Mercury 실시간 활동 |
+| `GET`    | `/api/admin/notices`                | 팝업 공지 목록 |
+| `POST`   | `/api/admin/notices`                | 팝업 공지 생성 |
+| `PATCH`  | `/api/admin/notices/:id`            | 팝업 공지 수정 |
+| `DELETE` | `/api/admin/notices/:id`            | 팝업 공지 삭제 |
 
 ## 모바일에서 앱처럼 쓰기 (PWA)
 

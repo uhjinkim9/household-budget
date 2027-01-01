@@ -181,6 +181,11 @@ export async function deleteHouseholdBudgetAccount(
       params: [userId],
     },
     {
+      // 팝업 공지 닫기 기록도 계정(users.id) 기준으로 남으므로 함께 지운다.
+      sql: "DELETE FROM popup_notice_dismissal WHERE user_id = $1",
+      params: [userId],
+    },
+    {
       sql: `DELETE FROM mercury_usage_activity
             WHERE mercury_subject IN (
               SELECT mercury_subject FROM user_identity_links WHERE user_id = $1
