@@ -78,8 +78,11 @@
   border-top: 1px solid $line;
 }
 .spendingItem {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
   padding: 9px 12px;
   border: 1px solid $line;
   border-radius: $radius-sm;
@@ -98,12 +101,17 @@
   color: $muted;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .spendingItem b {
+  margin-left: auto;
   font-size: 16px;
   letter-spacing: -.3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .spendingItem em {
+  flex-basis: 100%;
   font-size: 11px;
 }
 .balance {
@@ -159,18 +167,28 @@
     opacity: 1;
   }
   .spendingSplit {
-    gap: 8px;
+    gap: 6px;
     padding-top: 10px;
   }
   .spendingItem {
-    gap: 2px;
-    padding: 8px 10px;
+    gap: 2px 6px;
+    padding: 8px 8px;
+  }
+  .spendingLabel {
+    gap: 4px;
   }
   .spendingItem b {
     font-size: 15px;
   }
   .spendingItem em {
     font-size: 11px;
+  }
+}
+/* 좁은 휴대폰에서는 두 타일을 한 줄에 나란히 두면 금액까지 한 줄에 들어가지 않아
+   정기·일반 지출을 위아래로 쌓아 각각 한 줄 좌우 정렬을 유지합니다. */
+@media (max-width: 380px) {
+  .spendingSplit {
+    grid-template-columns: 1fr;
   }
 }
 /* PC(모바일 브레이크포인트 초과): 카드 안의 "목록 보기" 문구는 레이아웃에서 빼고
@@ -194,8 +212,8 @@
   }
   .spendingItem {
     position: relative;
-    gap: 1px;
-    padding: 5px 9px;
+    gap: 4px 10px;
+    padding: 6px 10px;
   }
   .card em {
     position: absolute;
@@ -250,13 +268,14 @@
   }
   .spendingSplit {
     grid-template-columns: 1fr;
-    gap: 5px;
+    gap: 6px;
     padding: 0 0 0 12px;
     border-top: 0;
     border-left: 1px solid $line;
   }
   .spendingItem {
-    padding: 3px 8px;
+    gap: 4px 8px;
+    padding: 5px 10px;
     border-radius: 8px;
   }
 }
