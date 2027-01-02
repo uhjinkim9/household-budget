@@ -25,7 +25,7 @@ type Filter = "SPENDING" | "BALANCE" | "FIXED" | "VARIABLE" | "INCOME";
 type RangeMode = "DAY" | "WEEK" | "MONTH" | "YEAR" | "CUSTOM";
 
 const labels: Record<Filter, string> = {
-  SPENDING: "전체 소비",
+  SPENDING: "전체 수입·소비",
   BALANCE: "예산",
   FIXED: "정기 지출",
   VARIABLE: "일반 지출",
@@ -113,7 +113,9 @@ export default function TransactionsPage() {
       items.filter((item) => {
         const matchesType =
           filter === "SPENDING"
-            ? item.type === "FIXED" || item.type === "VARIABLE"
+            ? item.type === "FIXED" ||
+              item.type === "VARIABLE" ||
+              item.type === "INCOME"
             : item.type === filter;
         const matchesPaymentMethod =
           !paymentMethodId || item.paymentMethodId === paymentMethodId;
@@ -121,13 +123,19 @@ export default function TransactionsPage() {
       }),
     [items, filter, paymentMethodId],
   );
-  const total = visible.reduce((sum, item) => sum + Number(item.amount), 0);
+  const sumAmount = (entries: Transaction[]) =>
+    entries.reduce((sum, item) => sum + Number(item.amount), 0);
   const fixedItems = visible.filter((item) => item.type === "FIXED");
-  const regularItems = visible.filter((item) => item.type !== "FIXED");
-  const fixedTotal = fixedItems.reduce(
-    (sum, item) => sum + Number(item.amount),
-    0,
+  const incomeItems = visible.filter((item) => item.type === "INCOME");
+  const regularItems = visible.filter(
+    (item) => item.type !== "FIXED" && item.type !== "INCOME",
   );
+  const fixedTotal = sumAmount(fixedItems);
+  const incomeTotal = sumAmount(incomeItems);
+  const regularTotal = sumAmount(regularItems);
+  // 전체 수입·소비 보기에서는 소비 합계에 수입을 섞지 않는다.
+  const total =
+    filter === "SPENDING" ? fixedTotal + regularTotal : sumAmount(visible);
 
   function changeFilter(next: Filter) {
     setFilter(next);
@@ -200,13 +208,13 @@ export default function TransactionsPage() {
           <Select
             className={s.filter}
             options={[
-              { value: "SPENDING", label: "전체 소비" },
+              { value: "SPENDING", label: labels.SPENDING },
               ...(workspace?.role === "VIEWER"
                 ? []
-                : [{ value: "BALANCE", label: "예산" }]),
-              { value: "FIXED", label: "정기 지출" },
-              { value: "VARIABLE", label: "일반 지출" },
-              { value: "INCOME", label: "수입" },
+                : [{ value: "BALANCE", label: labels.BALANCE }]),
+              { value: "FIXED", label: labels.FIXED },
+              { value: "VARIABLE", label: labels.VARIABLE },
+              { value: "INCOME", label: labels.INCOME },
             ]}
             value={filter}
             onValueChange={(value) => changeFilter(value as Filter)}
@@ -306,12 +314,16 @@ export default function TransactionsPage() {
         </section>
 
         <section className={s.summary}>
-          <span>합계</span>
+          <span>{filter === "SPENDING" ? "소비 합계" : "합계"}</span>
           <strong>
             {filter === "INCOME" ? "+" : ""}
             {total.toLocaleString("ko-KR")}원
           </strong>
-          <small>총 {visible.length}건</small>
+          <small>
+            총 {visible.length}건
+            {filter === "SPENDING" && incomeItems.length > 0 &&
+              ` · 수입 +${incomeTotal.toLocaleString("ko-KR")}원`}
+          </small>
         </section>
 
         {workspaceLoading || isLoading ? (
@@ -341,25 +353,30 @@ export default function TransactionsPage() {
                 <div className={s.card}>{transactionTable(fixedItems)}</div>
               </section>
             )}
+            {incomeItems.length > 0 &&
+              (filter === "SPENDING" || filter === "INCOME") && (
+                <section className={s.transactionSection}>
+                  <div className={s.sectionSummary}>
+                    <div>
+                      <h2>수입 내역</h2>
+                      <small>조회 기간에 들어온 수입이에요.</small>
+                    </div>
+                    <strong>+{incomeTotal.toLocaleString("ko-KR")}원</strong>
+                    <span>{incomeItems.length}건</span>
+                  </div>
+                  <div className={s.card}>{transactionTable(incomeItems)}</div>
+                </section>
+              )}
             {regularItems.length > 0 && (
               <section className={s.transactionSection}>
                 <div className={s.sectionSummary}>
                   <div>
                     <h2>
-                      {filter === "BALANCE"
-                        ? "예산 내역"
-                        : filter === "INCOME"
-                          ? "수입 내역"
-                          : "거래 내역"}
+                      {filter === "BALANCE" ? "예산 내역" : "거래 내역"}
                     </h2>
                     <small>조회 기간에 등록된 개별 내역이에요.</small>
                   </div>
-                  <strong>
-                    {regularItems
-                      .reduce((sum, item) => sum + Number(item.amount), 0)
-                      .toLocaleString("ko-KR")}
-                    원
-                  </strong>
+                  <strong>{regularTotal.toLocaleString("ko-KR")}원</strong>
                   <span>{regularItems.length}건</span>
                 </div>
                 <div className={s.card}>{transactionTable(regularItems)}</div>
