@@ -3,11 +3,6 @@ import { monthDisplayName, summaryTransactionsHref } from "@/lib/dashboard-month
 import s from "./SummaryCards.module.scss";
 
 const money = (value: number) => `${value.toLocaleString("ko-KR")}원`;
-const signedMoney = (value: number) => {
-  if (value > 0) return `+${money(value)}`;
-  if (value < 0) return `-${money(Math.abs(value))}`;
-  return money(0);
-};
 
 export function SummaryCards({
   balance,
@@ -35,7 +30,6 @@ export function SummaryCards({
 }) {
   const monthName = monthDisplayName(month, currentMonth);
   const isCurrentMonth = month === currentMonth;
-  const net = income - spent;
   const data = [
     {
       label: "현재 예산",
@@ -60,14 +54,6 @@ export function SummaryCards({
       tone: "spent",
       type: "SPENDING" as const,
       href: summaryTransactionsHref("SPENDING", month),
-    },
-    {
-      label: isCurrentMonth ? "순수지" : `${monthName} 순수지`,
-      value: signedMoney(net),
-      hint: "총 수입 − 총 지출",
-      tone: "net",
-      type: "NET" as const,
-      href: null as string | null,
     },
     {
       label: isCurrentMonth ? "정기 지출" : `${monthName} 정기 지출`,
@@ -99,11 +85,7 @@ export function SummaryCards({
             <strong>{item.value}</strong>
             <small>{item.hint}</small>
             <em>
-              {item.type === "BALANCE"
-                ? "계산 상세 보기 →"
-                : item.href
-                  ? "목록 보기 →"
-                  : "수입 − 지출"}
+              {item.type === "BALANCE" ? "계산 상세 보기 →" : "목록 보기 →"}
             </em>
           </>
         );
