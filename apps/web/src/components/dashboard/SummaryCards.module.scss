@@ -1,15 +1,20 @@
 @use '../../styles/tokens' as *;
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* 카드 5개: 첫 줄 3개(span 2), 둘째 줄 2개(span 3)로 빈 칸 없이 채웁니다. */
+  grid-template-columns: repeat(6, 1fr);
   gap: 14px;
 }
 .card {
   @include card;
+  grid-column: span 2;
   padding: 18px 20px;
   display: grid;
   gap: 9px;
   transition: .18s ease;
+}
+.card:nth-child(n + 4) {
+  grid-column: span 3;
 }
 .buttonCard {
   width: 100%;
@@ -82,18 +87,24 @@
 .income {
   background: #2f9b88;
 }
-.net {
-  background: #6f8f82;
-}
 @media (max-width: 1050px) {
   .grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .card:nth-child(n + 4) {
+    grid-column: auto;
+  }
+  .card:last-child {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 560px) {
   .grid {
     grid-template-columns: 1fr;
     gap: 10px;
+  }
+  .card:last-child {
+    grid-column: auto;
   }
   .card {
     padding: 14px 16px;

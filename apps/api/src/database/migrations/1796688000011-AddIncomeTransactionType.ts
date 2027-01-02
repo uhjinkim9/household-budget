@@ -8,6 +8,13 @@ import type { MigrationInterface, QueryRunner } from "typeorm";
 export class AddIncomeTransactionType1796688000011 implements MigrationInterface {
   name = "AddIncomeTransactionType1796688000011";
 
+  /**
+   * ALTER TYPE ... ADD VALUE는 트랜잭션 블록 안에서 실행하지 않는다.
+   * (PostgreSQL 12+에서는 허용되지만, 추가한 값을 같은 트랜잭션에서 쓸 수 없는 제약이 있다.)
+   * DataSource의 migrationsTransactionMode가 "each"일 때만 이 값이 적용됩니다.
+   */
+  transaction = false;
+
   async up(runner: QueryRunner) {
     await runner.query(
       `ALTER TYPE "public"."transactions_type_enum" ADD VALUE IF NOT EXISTS 'INCOME'`,

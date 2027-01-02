@@ -31,6 +31,7 @@ import { IndexMercuryUsage1796688000001 } from "./database/migrations/1796688000
 import { CreateUserAccessLogs1796688000002 } from "./database/migrations/1796688000002-CreateUserAccessLogs";
 import { DropNotificationImportTables1796438400000 } from "./database/migrations/1796438400000-DropNotificationImportTables";
 import { AddPopupNotices1796688000010 } from "./database/migrations/1796688000010-AddPopupNotices";
+import { AddIncomeTransactionType1796688000011 } from "./database/migrations/1796688000011-AddIncomeTransactionType";
 import { NoticesModule } from "./notices/notices.module";
 
 @Module({
@@ -83,7 +84,11 @@ import { NoticesModule } from "./notices/notices.module";
           IndexMercuryUsage1796688000001,
           CreateUserAccessLogs1796688000002,
           AddPopupNotices1796688000010,
+          AddIncomeTransactionType1796688000011,
         ],
+        // PostgreSQL enum에 값을 추가하는 마이그레이션(AddIncomeTransactionType)이 트랜잭션 밖에서 실행될 수 있도록 per-migration 트랜잭션 모드를 사용합니다.
+        // ("all"이면 transaction = false를 선언한 마이그레이션이 ForbiddenTransactionModeOverrideError로 기동을 막습니다.)
+        migrationsTransactionMode: "each",
         synchronize:
           c.get<string>("DB_SYNCHRONIZE", "false") === "true" &&
           c.get("NODE_ENV") !== "production",
