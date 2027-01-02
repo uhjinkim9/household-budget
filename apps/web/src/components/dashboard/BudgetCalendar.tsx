@@ -23,6 +23,7 @@ const colors: Record<TransactionType, string> = {
   BALANCE: "#43836a",
   FIXED: "#607cb2",
   VARIABLE: "#e49758",
+  INCOME: "#2f9b88",
 };
 const balanceDeductionColor = "#78a994";
 const holidayQuery = (year: number) => ({
@@ -86,7 +87,9 @@ export function BudgetCalendar({
   const hasRollover =
     !disableRemoteHolidays &&
     items.some((item) =>
-      item.type === "FIXED" && item.recurrenceRule === "MONTHLY" && item.rollToBusinessDay,
+      (item.type === "FIXED" || item.type === "INCOME") &&
+      item.recurrenceRule === "MONTHLY" &&
+      item.rollToBusinessDay,
     );
   const holidayQueries = useQueries({
     queries: hasRollover ? [-1, 0, 1, 2].map((offset) => holidayQuery(calendarYear + offset)) : [],
@@ -112,7 +115,7 @@ export function BudgetCalendar({
       }
       const create = panel?.querySelector(".kc-mobile-panel__new");
       if (create?.textContent?.includes("새 일정 등록")) {
-        create.textContent = "＋ 새 지출 기록";
+        create.textContent = "＋ 새 내역 기록";
       }
       const empty = panel?.querySelector(".kc-mobile-panel__empty");
       if (empty?.textContent?.trim() === "일정이 없습니다.") {
@@ -157,10 +160,11 @@ export function BudgetCalendar({
       .values(),
   ];
   const transactionEvents: CalendarEvent[] = uniqueItems.flatMap((item) => {
+    const amountLabel = `${item.type === "INCOME" ? "+" : ""}${Number(item.amount).toLocaleString()}원`;
     const event: CalendarEvent = {
     id: item.id,
     calendarId: item.type,
-    title: `${item.title} · ${Number(item.amount).toLocaleString()}원`,
+    title: `${item.title} · ${amountLabel}`,
     start: item.date,
     end: item.date,
     allDay: true,
@@ -172,7 +176,10 @@ export function BudgetCalendar({
       ? { freq: item.recurrenceRule as "MONTHLY" }
       : undefined,
     };
-    if (item.type !== "FIXED" || item.recurrenceRule !== "MONTHLY") return [event];
+    const expandsRecurring =
+      item.recurrenceRule === "MONTHLY" &&
+      (item.type === "FIXED" || item.type === "INCOME");
+    if (!expandsRecurring) return [event];
     return CALENDAR_RECURRING_YEAR_OFFSETS.flatMap((offset) =>
       Array.from({ length: 12 }, (_, index) => index + 1).flatMap((monthNumber) => {
         const year = calendarYear + offset;
@@ -198,7 +205,10 @@ export function BudgetCalendar({
   function findTransaction(event: CalendarEvent) {
     const [originalId, scheduledOccurrenceDate] = event.id.split("_");
     const item = uniqueItems.find((item) => item.id === originalId);
-    if (item?.type === "FIXED" && item.recurrenceRule === "MONTHLY") {
+    if (
+      item?.recurrenceRule === "MONTHLY" &&
+      (item.type === "FIXED" || item.type === "INCOME")
+    ) {
       return { ...item, seriesDate: item.date, scheduledOccurrenceDate, date: event.start.slice(0, 10) };
     }
     return item;
@@ -234,6 +244,7 @@ export function BudgetCalendar({
       ["BALANCE", "예산", "현재 자산을 기록해요"],
       ["FIXED", "정기 지출", "매월 반복되는 지출"],
       ["VARIABLE", "일반 지출", "한 번 발생한 지출"],
+      ["INCOME", "수입", "월급·용돈 등 들어온 돈"],
     ];
     const duplicableEvents = [
       ...new Map(
@@ -313,6 +324,7 @@ export function BudgetCalendar({
           { id: "BALANCE", name: "예산", color: colors.BALANCE },
           { id: "FIXED", name: "정기 지출", color: colors.FIXED },
           { id: "VARIABLE", name: "일반 지출", color: colors.VARIABLE },
+          { id: "INCOME", name: "수입", color: colors.INCOME },
           { id: "NOTE", name: "메모", color: "#f4df9d" },
         ]}
         onViewChange={onViewChange}

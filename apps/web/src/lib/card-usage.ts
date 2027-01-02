@@ -16,14 +16,14 @@ export interface CardUsageSummary {
  * - 매월 반복되는 정기 지출은 원래 등록일이 기간보다 이전이어도
  *   이번 기간에 발생하는 1회만 포함합니다(중복 합산 방지).
  * - 중지일 이후이거나 제외된 회차는 포함하지 않습니다.
- * - 예산(BALANCE) 거래는 카드 사용액에서 제외합니다.
+ * - 예산(BALANCE)·수입(INCOME) 거래는 카드 사용액에서 제외합니다.
  */
 export function occurrenceDateInRange(
   item: Transaction,
   from: string,
   to: string,
 ) {
-  if (item.type === "BALANCE") return undefined;
+  if (item.type === "BALANCE" || item.type === "INCOME") return undefined;
   if (item.recurrenceRule === "MONTHLY") {
     return occurrenceInMonth(item, from);
   }
@@ -44,7 +44,7 @@ export function summarizeCardUsage(
   const counted = new Set<string>();
 
   for (const item of items) {
-    if (item.type === "BALANCE" || !item.paymentMethodId) continue;
+    if (item.type === "BALANCE" || item.type === "INCOME" || !item.paymentMethodId) continue;
     // 같은 거래가 원본 행과 펼쳐진 회차로 함께 들어와도 한 번만 합산합니다.
     if (counted.has(item.id)) continue;
     if (!occurrenceDateInRange(item, from, to)) continue;

@@ -115,12 +115,19 @@ export default function DemoPage() {
         balanceMode: value.balanceMode,
         isPerformanceExcluded: value.isPerformanceExcluded,
         rollToBusinessDay:
-          value.type === "FIXED" ? value.rollToBusinessDay : undefined,
-        recurrenceRule:
           value.type === "FIXED" ||
-          (value.type === "BALANCE" && value.balanceMode === "MONTHLY_RESET")
-            ? "MONTHLY"
+          (value.type === "INCOME" && value.recurrenceRule === "MONTHLY")
+            ? value.rollToBusinessDay
             : undefined,
+        recurrenceRule:
+          value.type === "INCOME"
+            ? value.recurrenceRule === "MONTHLY"
+              ? "MONTHLY"
+              : undefined
+            : value.type === "FIXED" ||
+                (value.type === "BALANCE" && value.balanceMode === "MONTHLY_RESET")
+              ? "MONTHLY"
+              : undefined,
         foodItems: value.foodItems?.length ? value.foodItems : undefined,
       };
       return editing

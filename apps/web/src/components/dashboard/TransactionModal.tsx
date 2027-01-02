@@ -28,7 +28,18 @@ const labels: Record<TransactionType, string> = {
   BALANCE: "예산",
   FIXED: "정기 지출",
   VARIABLE: "일반 지출",
+  INCOME: "수입",
 };
+
+/** 수입 등록/수정 시 바로 고를 수 있는 카테고리 프리셋 (직접 입력도 가능) */
+export const INCOME_CATEGORY_PRESETS = [
+  "급여",
+  "부수입",
+  "용돈",
+  "이자/배당",
+  "환급",
+  "기타 수입",
+];
 
 export interface TransactionFormValue {
   type: TransactionType;
@@ -39,6 +50,7 @@ export interface TransactionFormValue {
   date: string;
   paymentMethodId?: string;
   rollToBusinessDay?: boolean;
+  recurrenceRule?: string;
   savingsPlanId?: string;
   balanceMode?: "CUMULATIVE" | "MONTHLY_RESET";
   isPerformanceExcluded?: boolean;
@@ -77,6 +89,8 @@ export function TransactionModal({
   localOnly?: boolean;
 }) {
   const activeType = transaction?.type ?? type;
+  const isIncome = activeType === "INCOME";
+  const isSpending = activeType === "FIXED" || activeType === "VARIABLE";
   const focusTitleOnDesktop = useCallback((input: HTMLInputElement | null) => {
     if (
       input &&
@@ -98,12 +112,15 @@ export function TransactionModal({
   const [rollToBusinessDay, setRollToBusinessDay] = useState(
     transaction?.rollToBusinessDay ?? false,
   );
+  const [incomeMonthly, setIncomeMonthly] = useState(
+    transaction?.recurrenceRule === "MONTHLY",
+  );
   const effectiveDate = useQuery({
     queryKey: ["next-business-day", selectedDate],
     queryFn: () => api.nextBusinessDay(selectedDate),
     enabled:
       !localOnly &&
-      activeType === "FIXED" &&
+      (activeType === "FIXED" || (isIncome && incomeMonthly)) &&
       rollToBusinessDay &&
       /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(selectedDate),
   });
@@ -133,7 +150,9 @@ export function TransactionModal({
   const [category, setCategory] = useState(
     activeType === "BALANCE"
       ? "예산"
-      : (transaction?.category ?? categories[0]?.name ?? ""),
+      : isIncome
+        ? (transaction?.category ?? INCOME_CATEGORY_PRESETS[0])
+        : (transaction?.category ?? categories[0]?.name ?? ""),
   );
   const [foodItems, setFoodItems] = useState<TransactionFoodItem[]>(() =>
     (transaction?.foodItems ?? []).map((item) => ({ ...item })),
@@ -150,6 +169,7 @@ export function TransactionModal({
       workspaceId &&
       activeType &&
       activeType !== "BALANCE" &&
+      activeType !== "INCOME" &&
       selectedCategory === "저축" &&
       !readOnly,
     ),
@@ -166,13 +186,17 @@ export function TransactionModal({
     ),
   );
   const editing = Boolean(transaction) && !copying;
+  const incomeCategoryIsCustom = isIncome && !INCOME_CATEGORY_PRESETS.includes(category);
   const categoryOptions =
     activeType === "BALANCE"
       ? ["예산"]
-      : categories.map((category) => category.name);
+      : isIncome
+        ? INCOME_CATEGORY_PRESETS
+        : categories.map((category) => category.name);
   if (
     transaction?.category &&
     activeType !== "BALANCE" &&
+    !isIncome &&
     !categoryOptions.includes(transaction.category)
   ) {
     categoryOptions.unshift(transaction.category);
@@ -193,6 +217,9 @@ export function TransactionModal({
       setError("결제액을 차감할 신용카드와 금액을 확인해주세요.");
       return;
     }
+    const income = activeType === "INCOME";
+    const spending = activeType === "FIXED" || activeType === "VARIABLE";
+    const recurringRollover = activeType === "FIXED" || (income && incomeMonthly);
     try {
       await onSubmit(
         {
@@ -203,31 +230,36 @@ export function TransactionModal({
             : enteredAmount,
           category:
             activeType === "BALANCE" ? "예산" : String(form.get("category")),
-          rollToBusinessDay:
-            activeType === "FIXED" ? rollToBusinessDay : undefined,
+          recurrenceRule: income
+            ? incomeMonthly
+              ? "MONTHLY"
+              : undefined
+            : undefined,
+          rollToBusinessDay: recurringRollover ? rollToBusinessDay : undefined,
           savingsPlanId:
-            activeType !== "BALANCE" && selectedCategory === "저축"
+            spending && selectedCategory === "저축"
               ? savingsPlanId || undefined
               : undefined,
           memo: String(form.get("memo") || "").trim() || undefined,
           date: String(form.get("date")),
           paymentMethodId: creditCardPrepayment
             ? prepaymentCardId
-            : String(form.get("paymentMethodId") || "") || undefined,
+            : spending
+              ? String(form.get("paymentMethodId") || "") || undefined
+              : undefined,
           balanceMode:
             activeType === "BALANCE"
               ? form.get("monthlyReset")
                 ? "MONTHLY_RESET"
                 : "CUMULATIVE"
               : undefined,
-          isPerformanceExcluded:
-            activeType !== "BALANCE"
-              ? selectedCategory === "저축"
-                ? transaction?.isPerformanceExcluded
-                : form.get("isPerformanceExcluded") === "on"
-              : undefined,
+          isPerformanceExcluded: spending
+            ? selectedCategory === "저축"
+              ? transaction?.isPerformanceExcluded
+              : form.get("isPerformanceExcluded") === "on"
+            : undefined,
           foodItems:
-            activeType !== "BALANCE" && category === "식비"
+            spending && category === "식비"
               ? foodItems
                 .filter((item) => item.name.trim())
                 .map((item) => ({
@@ -279,7 +311,13 @@ export function TransactionModal({
       >
         <form className={s.form} onSubmit={submit}>
           <FormField
-            label={activeType === "BALANCE" ? "내역 이름" : "어디에 썼나요?"}
+            label={
+              activeType === "BALANCE"
+                ? "내역 이름"
+                : isIncome
+                  ? "어디서 들어왔나요?"
+                  : "어디에 썼나요?"
+            }
           >
             <Input
               name="title"
@@ -288,7 +326,11 @@ export function TransactionModal({
               required
               defaultValue={transaction?.title ?? ""}
               placeholder={
-                activeType === "BALANCE" ? "통장 예산" : "무엇에 사용했나요?"
+                activeType === "BALANCE"
+                  ? "통장 예산"
+                  : isIncome
+                    ? "예: 1월 급여"
+                    : "무엇에 사용했나요?"
               }
               ref={focusTitleOnDesktop}
               disabled={readOnly}
@@ -297,7 +339,13 @@ export function TransactionModal({
 
           <div className={s.row}>
             <FormField
-              label={activeType === "BALANCE" ? "금액" : "얼마를 썼나요?"}
+              label={
+                activeType === "BALANCE"
+                  ? "금액"
+                  : isIncome
+                    ? "얼마를 받았나요?"
+                    : "얼마를 썼나요?"
+              }
             >
               <MoneyInput
                 name="amount"
@@ -321,7 +369,13 @@ export function TransactionModal({
               )}
             </FormField>
             <FormField
-              label={activeType === "BALANCE" ? "날짜" : "언제 썼나요?"}
+              label={
+                activeType === "BALANCE"
+                  ? "날짜"
+                  : isIncome
+                    ? "언제 받았나요?"
+                    : "언제 썼나요?"
+              }
             >
               <Input
                 name="date"
@@ -335,7 +389,25 @@ export function TransactionModal({
             </FormField>
           </div>
 
-          {activeType === "FIXED" && (
+          {activeType === "BALANCE" && (
+            <p className={s.notice}>
+              월초 시작 예산·예산 조정용이에요. 월급·용돈은 &apos;수입&apos;에
+              입력해 주세요.
+            </p>
+          )}
+
+          {isIncome && (
+            <Checkbox
+              checked={incomeMonthly}
+              disabled={readOnly}
+              onChange={(event) => setIncomeMonthly(event.target.checked)}
+            >
+              매월 반복 (정기 수입)
+              <small>월급처럼 매달 같은 날 반복되는 수입이에요.</small>
+            </Checkbox>
+          )}
+
+          {(activeType === "FIXED" || (isIncome && incomeMonthly)) && (
             <Checkbox
               checked={rollToBusinessDay}
               disabled={readOnly}
@@ -350,7 +422,14 @@ export function TransactionModal({
             </Checkbox>
           )}
 
-          {activeType !== "BALANCE" && (
+          {isIncome && (
+            <p className={s.incomeHint}>
+              수입은 소비·카드 실적에 잡히지 않아요. 입금받은 계좌는 메모에
+              남겨두면 편해요.
+            </p>
+          )}
+
+          {isSpending && (
             <FormField label="어떻게 결제했나요?">
               <Select
                 name="paymentMethodId"
@@ -368,7 +447,41 @@ export function TransactionModal({
             </FormField>
           )}
 
-          {activeType !== "BALANCE" && (
+          {isIncome && (
+            <FormField label="수입 카테고리">
+              <Select
+                name={incomeCategoryIsCustom ? undefined : "category"}
+                required={!incomeCategoryIsCustom}
+                value={incomeCategoryIsCustom ? "__custom" : category}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setCategory(value === "__custom" ? "" : value);
+                }}
+                disabled={readOnly}
+              >
+                {INCOME_CATEGORY_PRESETS.map((preset) => (
+                  <option value={preset} key={preset}>
+                    {preset}
+                  </option>
+                ))}
+                <option value="__custom">직접 입력</option>
+              </Select>
+              {incomeCategoryIsCustom && (
+                <Input
+                  name="category"
+                  lang="ko"
+                  inputMode="text"
+                  required
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  placeholder="예: 중고 거래"
+                  disabled={readOnly}
+                />
+              )}
+            </FormField>
+          )}
+
+          {activeType !== "BALANCE" && !isIncome && (
             <FormField label="카테고리">
               <Select
                 name="category"
@@ -411,9 +524,11 @@ export function TransactionModal({
               <span>
                 <b>추가 정보 입력</b>
                 <small>
-                  {selectedCategory === "저축"
-                    ? "저축 연결, 메모"
-                    : "식재료, 메모, 카드 실적 제외"}
+                  {isIncome
+                    ? "메모"
+                    : selectedCategory === "저축"
+                      ? "저축 연결, 메모"
+                      : "식재료, 메모, 카드 실적 제외"}
                 </small>
               </span>
               <i aria-hidden="true">⌄</i>
@@ -426,7 +541,7 @@ export function TransactionModal({
               className={s.additionalFields}
               hidden={!showAdditional}
             >
-              {selectedCategory === "저축" && !readOnly && (
+              {!isIncome && selectedCategory === "저축" && !readOnly && (
                 <FormField
                   label="어떤 저축에 납입했나요?"
                   hint="선택한 저축의 납입액에 반영돼요."
@@ -468,7 +583,7 @@ export function TransactionModal({
                   )}
                 </FormField>
               )}
-              {category === "식비" && (
+              {!isIncome && category === "식비" && (
                 <section className={s.foodItems}>
                   <div className={s.foodItemsHeader}>
                     <div>
@@ -572,7 +687,7 @@ export function TransactionModal({
                 </section>
               )}
 
-              {selectedCategory !== "저축" && (
+              {isSpending && selectedCategory !== "저축" && (
                 <Checkbox
                   name="isPerformanceExcluded"
                   defaultChecked={transaction?.isPerformanceExcluded ?? false}
@@ -587,7 +702,11 @@ export function TransactionModal({
 
               <FormField
                 label="메모 (선택)"
-                hint="구매처나 기억해둘 내용을 간단히 남겨보세요."
+                hint={
+                  isIncome
+                    ? "입금 계좌나 기억해둘 내용을 간단히 남겨보세요."
+                    : "구매처나 기억해둘 내용을 간단히 남겨보세요."
+                }
               >
                 <Textarea
                   name="memo"
@@ -596,7 +715,11 @@ export function TransactionModal({
                   maxLength={500}
                   rows={3}
                   defaultValue={transaction?.memo ?? ""}
-                  placeholder="예: 쿠팡에서 생필품 구매"
+                  placeholder={
+                    isIncome
+                      ? "예: 월급 통장 입금"
+                      : "예: 쿠팡에서 생필품 구매"
+                  }
                   disabled={readOnly}
                 />
               </FormField>
@@ -677,6 +800,14 @@ export function TransactionModal({
               {copying
                 ? "날짜를 확인한 뒤 새로운 정기 지출로 등록해주세요."
                 : "수정은 정기 지출 전체에 적용돼요. 삭제 범위는 따로 선택할 수 있어요."}
+            </p>
+          )}
+
+          {isIncome && incomeMonthly && !readOnly && (
+            <p className={s.notice}>
+              {copying
+                ? "날짜를 확인한 뒤 새로운 정기 수입으로 등록해주세요."
+                : "수정은 정기 수입 전체에 적용돼요. 삭제 범위는 따로 선택할 수 있어요."}
             </p>
           )}
 

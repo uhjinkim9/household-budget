@@ -28,6 +28,7 @@ export interface DashboardBalance {
     budgetInput: number;
     resetBase: number;
     budgetAdjustments: number;
+    incomeTotal?: number;
     checkCardSpent: number;
     unassignedSpent?: number;
     spendingByPaymentMethod?: Array<{

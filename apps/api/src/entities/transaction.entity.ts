@@ -12,6 +12,7 @@ export enum TransactionType {
   FIXED = "FIXED",
   VARIABLE = "VARIABLE",
   BALANCE = "BALANCE",
+  INCOME = "INCOME",
 }
 
 export enum ApprovalStatus {

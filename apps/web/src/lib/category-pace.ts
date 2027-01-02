@@ -4,7 +4,7 @@
  * - 이번 달(진행 중인 달)은 1일~오늘까지 누적한 금액을
  *   지난달 1일~같은 일자까지의 금액과 비교합니다.
  * - 이미 지난 달을 고른 경우에는 그 달 전체를 전월 전체와 비교합니다.
- * - 금액은 지출 리포트와 같은 기준(예산/BALANCE 제외, 정기 지출 회차 포함)으로
+ * - 금액은 지출 리포트와 같은 기준(예산/BALANCE·수입/INCOME 제외, 정기 지출 회차 포함)으로
  *   서버가 내려준 거래 내역을 그대로 사용합니다.
  */
 
@@ -171,7 +171,7 @@ export function categoryAmounts(
 ): Map<string, number> {
   const totals = new Map<string, number>();
   for (const item of items) {
-    if (item.type === "BALANCE") continue;
+    if (item.type === "BALANCE" || item.type === "INCOME") continue;
     if (to && item.date.slice(0, 10) > to) continue;
     const amount = Number(item.amount);
     if (!amount) continue;

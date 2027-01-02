@@ -21,7 +21,7 @@ import {
 import type { Transaction, TransactionType } from "@/lib/types";
 import s from "./page.module.scss";
 
-type Filter = "SPENDING" | "BALANCE" | "FIXED" | "VARIABLE";
+type Filter = "SPENDING" | "BALANCE" | "FIXED" | "VARIABLE" | "INCOME";
 type RangeMode = "DAY" | "WEEK" | "MONTH" | "YEAR" | "CUSTOM";
 
 const labels: Record<Filter, string> = {
@@ -29,12 +29,14 @@ const labels: Record<Filter, string> = {
   BALANCE: "예산",
   FIXED: "정기 지출",
   VARIABLE: "일반 지출",
+  INCOME: "수입",
 };
 
 const typeLabels: Record<TransactionType, string> = {
   BALANCE: "예산",
   FIXED: "정기 지출",
   VARIABLE: "일반 지출",
+  INCOME: "수입",
 };
 
 const rangeOptions = [
@@ -111,7 +113,7 @@ export default function TransactionsPage() {
       items.filter((item) => {
         const matchesType =
           filter === "SPENDING"
-            ? item.type !== "BALANCE"
+            ? item.type === "FIXED" || item.type === "VARIABLE"
             : item.type === filter;
         const matchesPaymentMethod =
           !paymentMethodId || item.paymentMethodId === paymentMethodId;
@@ -175,7 +177,10 @@ export default function TransactionsPage() {
               {methods.find((method) => method.id === item.paymentMethodId)
                 ?.name ?? "—"}
             </span>
-            <strong>{Number(item.amount).toLocaleString("ko-KR")}원</strong>
+            <strong className={item.type === "INCOME" ? s.incomeAmount : undefined}>
+              {item.type === "INCOME" ? "+" : ""}
+              {Number(item.amount).toLocaleString("ko-KR")}원
+            </strong>
           </article>
         ))}
       </div>
@@ -201,6 +206,7 @@ export default function TransactionsPage() {
                 : [{ value: "BALANCE", label: "예산" }]),
               { value: "FIXED", label: "정기 지출" },
               { value: "VARIABLE", label: "일반 지출" },
+              { value: "INCOME", label: "수입" },
             ]}
             value={filter}
             onValueChange={(value) => changeFilter(value as Filter)}
@@ -301,7 +307,10 @@ export default function TransactionsPage() {
 
         <section className={s.summary}>
           <span>합계</span>
-          <strong>{total.toLocaleString("ko-KR")}원</strong>
+          <strong>
+            {filter === "INCOME" ? "+" : ""}
+            {total.toLocaleString("ko-KR")}원
+          </strong>
           <small>총 {visible.length}건</small>
         </section>
 
@@ -336,7 +345,13 @@ export default function TransactionsPage() {
               <section className={s.transactionSection}>
                 <div className={s.sectionSummary}>
                   <div>
-                    <h2>{filter === "BALANCE" ? "예산 내역" : "거래 내역"}</h2>
+                    <h2>
+                      {filter === "BALANCE"
+                        ? "예산 내역"
+                        : filter === "INCOME"
+                          ? "수입 내역"
+                          : "거래 내역"}
+                    </h2>
                     <small>조회 기간에 등록된 개별 내역이에요.</small>
                   </div>
                   <strong>

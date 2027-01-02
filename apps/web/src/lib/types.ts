@@ -8,7 +8,7 @@ export interface DailyNote {
   updatedAt: string;
 }
 
-export type TransactionType = "FIXED" | "VARIABLE" | "BALANCE";
+export type TransactionType = "FIXED" | "VARIABLE" | "BALANCE" | "INCOME";
 export type BalanceMode = "CUMULATIVE" | "MONTHLY_RESET";
 export interface TransactionFoodItem {
   id?: string;

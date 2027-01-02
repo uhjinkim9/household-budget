@@ -46,6 +46,10 @@ class TransactionRangeDto {
   @IsOptional()
   @IsString()
   expandRecurring?: string;
+
+  @IsOptional()
+  @IsEnum(TransactionType)
+  type?: TransactionType;
 }
 
 class FoodItemDto {
@@ -142,6 +146,7 @@ export class TransactionController {
       query.to,
       member.role === WorkspaceRole.VIEWER,
       query.expandRecurring === "true",
+      query.type,
     );
   }
 
@@ -151,14 +156,19 @@ export class TransactionController {
     return this.transactions.create({
       ...dto,
       paymentMethodId: dto.paymentMethodId ?? null,
-      savingsPlanId: dto.savingsPlanId ?? null,
+      savingsPlanId:
+        dto.type === TransactionType.INCOME ? null : (dto.savingsPlanId ?? null),
       recurrenceRule: dto.recurrenceRule ?? null,
-      rollToBusinessDay: dto.type === TransactionType.FIXED && dto.rollToBusinessDay === true,
+      rollToBusinessDay:
+        (dto.type === TransactionType.FIXED || dto.type === TransactionType.INCOME) &&
+        dto.rollToBusinessDay === true,
       memo: dto.memo?.trim() || null,
       balanceMode:
         dto.type === TransactionType.BALANCE
           ? (dto.balanceMode ?? BalanceMode.CUMULATIVE)
           : null,
+      isPerformanceExcluded:
+        dto.type === TransactionType.INCOME ? true : (dto.isPerformanceExcluded ?? false),
       amount: String(dto.amount),
     }, user.id);
   }
@@ -173,14 +183,20 @@ export class TransactionController {
     return this.transactions.update(id, dto.workspaceId, {
       ...dto,
       paymentMethodId: dto.paymentMethodId ?? null,
-      savingsPlanId: dto.savingsPlanId ?? null,
+      savingsPlanId:
+        dto.type === TransactionType.INCOME ? null : (dto.savingsPlanId ?? null),
       recurrenceRule: dto.recurrenceRule ?? null,
-      rollToBusinessDay: dto.type === TransactionType.FIXED ? dto.rollToBusinessDay ?? undefined : false,
+      rollToBusinessDay:
+        dto.type === TransactionType.FIXED || dto.type === TransactionType.INCOME
+          ? dto.rollToBusinessDay ?? undefined
+          : false,
       memo: dto.memo?.trim() || null,
       balanceMode:
         dto.type === TransactionType.BALANCE
           ? (dto.balanceMode ?? BalanceMode.CUMULATIVE)
           : null,
+      isPerformanceExcluded:
+        dto.type === TransactionType.INCOME ? true : (dto.isPerformanceExcluded ?? false),
       amount: String(dto.amount),
     }, user.id);
   }

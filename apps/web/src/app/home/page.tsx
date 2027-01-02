@@ -146,10 +146,14 @@ export default function Dashboard() {
       ...v,
       workspaceId,
       recurrenceRule:
-        v.type === "FIXED" ||
-        (v.type === "BALANCE" && v.balanceMode === "MONTHLY_RESET")
-          ? "MONTHLY"
-          : undefined,
+        v.type === "INCOME"
+          ? v.recurrenceRule === "MONTHLY"
+            ? "MONTHLY"
+            : undefined
+          : v.type === "FIXED" ||
+              (v.type === "BALANCE" && v.balanceMode === "MONTHLY_RESET")
+            ? "MONTHLY"
+            : undefined,
     };
     if (selected && !options?.copy)
       await api.updateTransaction(selected.id, body);
@@ -255,6 +259,7 @@ export default function Dashboard() {
           balance={balanceData?.balance ?? 0}
           budgetPeriod={balanceData?.budgetPeriod ? formatBudgetPeriod(balanceData.budgetPeriod) : undefined}
           spent={summary.spent}
+          income={summary.income}
           fixed={summary.fixed}
           variable={summary.variable}
           month={selectedMonth}

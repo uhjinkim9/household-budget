@@ -90,7 +90,38 @@ test("정기 지출은 등록 전 달에는 없고, 짧은 달은 말일 회차�
     spent: 0,
     fixed: 0,
     variable: 0,
+    income: 0,
   });
+});
+
+test("선택한 달의 수입(단건·정기 수입 회차)을 지출과 분리해 합산한다", () => {
+  const items = [
+    tx({ id: "salary", type: "INCOME", amount: 3000000, date: "2026-12-25", category: "급여" }),
+    tx({
+      id: "side",
+      type: "INCOME",
+      amount: 150000,
+      date: "2025-05-10",
+      category: "부수입",
+      recurrenceRule: "MONTHLY",
+    }),
+    tx({
+      id: "stopped-income",
+      type: "INCOME",
+      amount: 50000,
+      date: "2025-01-01",
+      category: "용돈",
+      recurrenceRule: "MONTHLY",
+      recurrenceStopDate: "2026-11-01",
+    }),
+    tx({ id: "rent", type: "FIXED", amount: 500000, date: "2026-12-05", recurrenceRule: "MONTHLY" }),
+    tx({ id: "budget", type: "BALANCE", amount: 3000000, date: "2026-12-01" }),
+  ];
+  const december = summarizeMonthSpending(items, "2026-12");
+  assert.equal(december.income, 3000000 + 150000);
+  assert.equal(december.spent, 500000);
+  assert.equal(december.fixed, 500000);
+  assert.equal(december.variable, 0);
 });
 
 test("선택한 달의 조회 기간을 계산한다", () => {
@@ -121,6 +152,11 @@ test("목록 보기 링크는 선택한 달을 month 파라미터로 넘긴다",
   const variable = new URL(summaryTransactionsHref("VARIABLE", "2026-12"), "https://example.test");
   assert.equal(variable.searchParams.get("type"), "VARIABLE");
   assert.equal(variable.searchParams.get("month"), "2026-12");
+
+  const income = new URL(summaryTransactionsHref("INCOME", "2027-01"), "https://example.test");
+  assert.equal(income.pathname, "/transactions");
+  assert.equal(income.searchParams.get("type"), "INCOME");
+  assert.equal(income.searchParams.get("month"), "2027-01");
 });
 
 test("캘린더 툴바 제목에서 표시 중인 달을 읽는다", () => {

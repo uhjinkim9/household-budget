@@ -8,6 +8,7 @@ export const TRANSACTION_TYPE_LABELS: Record<string, string> = {
   FIXED: "정기 지출",
   VARIABLE: "일반 지출",
   BALANCE: "예산",
+  INCOME: "수입",
 };
 
 export interface ExportTransactionRow {
