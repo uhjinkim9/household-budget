@@ -19,12 +19,16 @@ export function DeleteTransactionConfirm({ transaction, loading, onClose, onConf
   const [scope, setScope] = useState<RecurrenceDeleteScope>("ONE");
   const [confirmAll, setConfirmAll] = useState(false);
   const [error, setError] = useState("");
-  if (transaction.type !== "FIXED" || transaction.recurrenceRule !== "MONTHLY") {
+  const recurring =
+    transaction.recurrenceRule === "MONTHLY" &&
+    (transaction.type === "FIXED" || transaction.type === "INCOME");
+  if (!recurring) {
     return <ConfirmModal open title="내역 삭제" description={`'${transaction.title}' 내역을 삭제할까요?`}
       confirmLabel="삭제" danger loading={loading} onClose={onClose} onConfirm={() => onConfirm()} />;
   }
+  const kindLabel = transaction.type === "INCOME" ? "정기 수입" : "정기 지출";
   return (
-    <Modal open title="정기 지출 삭제" onClose={() => { if (!loading) onClose(); }}>
+    <Modal open title={`${kindLabel} 삭제`} onClose={() => { if (!loading) onClose(); }}>
       <div className={s.form}>
         <p>{transaction.date} · {transaction.title}</p>
         <FormField label="삭제할 범위">
@@ -39,7 +43,7 @@ export function DeleteTransactionConfirm({ transaction, loading, onClose, onConf
         </FormField>
         {scope === "ALL" && (
           <Checkbox checked={confirmAll} disabled={loading} onChange={(event) => setConfirmAll(event.target.checked)}>
-            지난달을 포함해 이 정기 지출의 모든 내역을 삭제할게요.
+            지난달을 포함해 이 {kindLabel}의 모든 내역을 삭제할게요.
           </Checkbox>
         )}
         {error && <p role="alert" className={s.error}>{error}</p>}

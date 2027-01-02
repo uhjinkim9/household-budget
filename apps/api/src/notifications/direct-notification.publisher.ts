@@ -14,11 +14,14 @@ export class DirectNotificationPublisher implements NotificationPublisher {
       [TransactionType.BALANCE]: { type: "예산", emoji: "💰" },
       [TransactionType.FIXED]: { type: "정기 지출", emoji: "🔁" },
       [TransactionType.VARIABLE]: { type: "일반 지출", emoji: "💳" },
+      [TransactionType.INCOME]: { type: "수입", emoji: "💵" },
     }[transaction.type];
     const memo = transaction.memo ? `\n> 메모: ${transaction.memo}` : "";
+    const isIncome = transaction.type === TransactionType.INCOME;
+    const amountText = `${isIncome ? "+" : ""}${Number(transaction.amount).toLocaleString("ko-KR")}원`;
     const message =
       `${notification.emoji} **${notification.type}이 등록됐어요**\n` +
-      `**${transaction.title}** · ${Number(transaction.amount).toLocaleString("ko-KR")}원\n` +
+      `**${transaction.title}** · ${amountText}\n` +
       `${transaction.date} · ${transaction.category}${memo}`;
     try {
       await this.discord.sendToWorkspace(transaction.workspaceId, message);

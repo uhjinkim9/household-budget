@@ -98,6 +98,24 @@ test("같은 거래가 원본과 펼쳐진 회차로 중복되어 들어와도 �
   assert.equal(usage.used, 500000);
 });
 
+test("수입(INCOME)은 결제 수단이 연결돼 있어도 카드 사용액·실적에 잡지 않는다", () => {
+  const items = [
+    tx({ id: "salary", paymentMethodId: "card-1", type: "INCOME", amount: 3000000, date: "2026-12-25" }),
+    tx({
+      id: "monthly-income",
+      paymentMethodId: "card-2",
+      type: "INCOME",
+      amount: 500000,
+      date: "2025-03-05",
+      recurrenceRule: "MONTHLY",
+    }),
+    tx({ id: "coffee", paymentMethodId: "card-1", type: "VARIABLE", amount: 5000, date: "2026-12-03" }),
+  ];
+  const [first, second] = summarizeCardUsage(cards, items, from, to);
+  assert.equal(first.used, 5000);
+  assert.equal(second.used, 0);
+});
+
 test("카드 사용액 링크는 해당 카드와 이번 달로 거래 내역을 연다", () => {
   const href = cardUsageHref("card-1", "2026-12-01");
   const url = new URL(href, "https://example.test");

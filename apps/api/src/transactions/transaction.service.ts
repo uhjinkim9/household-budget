@@ -25,10 +25,14 @@ export class TransactionService {
     to: string,
     viewerOnly = false,
     expandRecurring = false,
+    type?: TransactionType,
   ) {
-    const visibility = viewerOnly
-      ? { type: Not(TransactionType.BALANCE) }
-      : {};
+    if (viewerOnly && type === TransactionType.BALANCE) return [];
+    const visibility = type
+      ? { type }
+      : viewerOnly
+        ? { type: Not(TransactionType.BALANCE) }
+        : {};
     const rows = await this.transactions.find({
       where: [
         {
@@ -154,16 +158,18 @@ export class TransactionService {
         lock: { mode: "pessimistic_write" },
       });
       if (!item) throw new NotFoundException();
-      const recurring = item.type === TransactionType.FIXED && item.recurrenceRule === "MONTHLY";
+      const recurring =
+        (item.type === TransactionType.FIXED || item.type === TransactionType.INCOME) &&
+        item.recurrenceRule === "MONTHLY";
       if (scope === "ALL" || (!recurring && !scope)) {
         await this.restoreLoanPayments(manager, id);
         await manager.remove(item);
       } else {
         if (!recurring || !date || !["ONE", "FUTURE"].includes(scope ?? "")) {
-          throw new BadRequestException("정기 지출의 삭제 범위와 날짜를 선택해주세요.");
+          throw new BadRequestException("정기 거래의 삭제 범위와 날짜를 선택해주세요.");
         }
         if (!monthlyOccurrences(item, date, date).length) {
-          throw new BadRequestException("선택한 날짜에 삭제할 정기 지출이 없어요.");
+          throw new BadRequestException("선택한 날짜에 삭제할 정기 거래가 없어요.");
         }
         if (scope === "ONE") item.recurrenceExceptions = [...item.recurrenceExceptions, date];
         else item.recurrenceStopDate = date;
@@ -195,6 +201,12 @@ export class TransactionService {
 
   private async validateBalanceAdjustment(data: TransactionWriteData) {
     const amount = Number(data.amount);
+    if (data.type === TransactionType.INCOME) {
+      if (!(amount > 0)) {
+        throw new BadRequestException("수입 금액은 0보다 커야 합니다.");
+      }
+      return;
+    }
     if (data.type !== TransactionType.BALANCE && amount < 0) {
       throw new BadRequestException("지출 금액에는 음수를 입력할 수 없습니다.");
     }
@@ -216,7 +228,11 @@ export class TransactionService {
 
   private async validateSavingsPlan(manager: EntityManager, data: TransactionWriteData) {
     if (!data.savingsPlanId) return;
-    if (data.type === TransactionType.BALANCE || data.category !== "저축") {
+    if (
+      data.type === TransactionType.BALANCE ||
+      data.type === TransactionType.INCOME ||
+      data.category !== "저축"
+    ) {
       throw new BadRequestException("저축 카테고리의 지출만 저축에 연결할 수 있어요.");
     }
     const plans = await manager.query(

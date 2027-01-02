@@ -21,6 +21,7 @@ export function BudgetBreakdownModal({
   if (!balance) return null;
   const { breakdown } = balance;
   const creditCardPrepaid = breakdown.creditCardPrepaid ?? 0;
+  const incomeTotal = breakdown.incomeTotal ?? 0;
   const unassignedSpent = breakdown.unassignedSpent ?? 0;
   const immediateSpending = breakdown.spendingByPaymentMethod;
   const methodTypeLabels = {
@@ -55,6 +56,13 @@ export function BudgetBreakdownModal({
               </small>
             )}
           </div>
+          {incomeTotal !== 0 && (
+            <div>
+              <span>들어온 수입</span>
+              <strong className={s.positive}>+ {money(incomeTotal)}</strong>
+              <small>기간 내 등록된 수입(정기 수입 회차 포함)</small>
+            </div>
+          )}
           {immediateSpending ? (
             immediateSpending.map((item) => (
               <div key={item.paymentMethodId ?? "unassigned"}>

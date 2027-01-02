@@ -487,6 +487,36 @@ test("가져오기 본문은 형식 버전·목록·항목 값을 검증하고 �
   assert.equal(parseWorkspaceExportPayload(balance).transactions[1].amount, -300000);
 });
 
+test("가져오기는 수입(INCOME) 거래를 허용하고 저축 연결은 비운다", () => {
+  const payload = samplePayload();
+  payload.transactions[1] = {
+    ...payload.transactions[1],
+    type: "INCOME",
+    amount: 3000000,
+    category: "급여",
+    title: "12월 급여",
+    savingsPlanId: "sp-1",
+  };
+  const parsed = parseWorkspaceExportPayload(payload);
+  assert.equal(parsed.transactions[1].type, "INCOME");
+  assert.equal(parsed.transactions[1].savingsPlanId, null);
+
+  const zeroIncome = samplePayload();
+  zeroIncome.transactions[1] = {
+    ...zeroIncome.transactions[1],
+    type: "INCOME",
+    amount: 0,
+  };
+  assert.throws(
+    () => parseWorkspaceExportPayload(zeroIncome),
+    (error) => {
+      assert.equal(error.getStatus(), 400);
+      assert.match(error.message, /0보다 커야/);
+      return true;
+    },
+  );
+});
+
 test("조회자와 타 가계 사용자는 가져오기 전에 403으로 막히고 DB를 건드리지 않는다", async () => {
   const { db, queries } = createFakeDb();
   const service = new WorkspaceImportService(db, accessService());

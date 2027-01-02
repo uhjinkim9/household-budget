@@ -103,13 +103,15 @@ test("페이스 상태는 증감률 ±10%와 5천원 미만 차이를 기준으�
   assert.equal(PACE_SIMILAR_RATE, 10);
 });
 
-test("카테고리 합산은 예산(BALANCE) 거래와 기준일 이후 거래를 뺀다", () => {
+test("카테고리 합산은 예산(BALANCE)·수입(INCOME) 거래와 기준일 이후 거래를 뺀다", () => {
   const items = [
     tx({ category: "식비", amount: 12000, date: "2026-12-03" }),
     tx({ category: "식비", amount: 8000, date: "2026-12-16" }),
     tx({ category: "식비", amount: 50000, date: "2026-12-25" }), // 오늘 이후
     tx({ category: "교통", type: "FIXED", amount: 55000, date: "2026-12-05" }),
     tx({ category: "저축", type: "BALANCE", amount: 300000, date: "2026-12-01" }),
+    tx({ category: "급여", type: "INCOME", amount: 3000000, date: "2026-12-25" }),
+    tx({ category: "부수입", type: "INCOME", amount: 200000, date: "2026-12-10" }),
     tx({ category: "기타", amount: 0, date: "2026-12-06" }),
   ];
 
@@ -117,6 +119,8 @@ test("카테고리 합산은 예산(BALANCE) 거래와 기준일 이후 거래�
   assert.equal(totals.get("식비"), 20000);
   assert.equal(totals.get("교통"), 55000);
   assert.equal(totals.has("저축"), false);
+  assert.equal(totals.has("급여"), false);
+  assert.equal(totals.has("부수입"), false);
   assert.equal(totals.has("기타"), false);
 });
 

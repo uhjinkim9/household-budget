@@ -22,7 +22,7 @@ const PAYMENT_METHOD_TYPES = new Set([
   "BANK_ACCOUNT",
   "CASH",
 ]);
-const TRANSACTION_TYPES = new Set(["FIXED", "VARIABLE", "BALANCE"]);
+const TRANSACTION_TYPES = new Set(["FIXED", "VARIABLE", "BALANCE", "INCOME"]);
 const APPROVAL_STATUSES = new Set(["APPROVED", "CANCELLED"]);
 const BALANCE_MODES = new Set(["CUMULATIVE", "MONTHLY_RESET"]);
 const RATE_TYPES = new Set(["FIXED", "VARIABLE"]);
@@ -608,6 +608,9 @@ function parseTransactions(rows: Record<string, unknown>[]): ImportTransaction[]
       min: type === "BALANCE" ? -MAX_MONEY : 0,
       max: MAX_MONEY,
     })!;
+    if (type === "INCOME" && amount <= 0) {
+      invalid(`${label}의 금액은 0보다 커야 합니다.`);
+    }
     const exceptionValues = item.recurrenceExceptions;
     let recurrenceExceptions: string[] = [];
     if (exceptionValues !== undefined && exceptionValues !== null) {
@@ -679,7 +682,9 @@ function parseTransactions(rows: Record<string, unknown>[]): ImportTransaction[]
       ),
       recurrenceStopDate,
       savingsPlanId:
-        typeof item.savingsPlanId === "string" && item.savingsPlanId.trim()
+        type !== "INCOME" &&
+        typeof item.savingsPlanId === "string" &&
+        item.savingsPlanId.trim()
           ? item.savingsPlanId.trim()
           : null,
       recurrenceExceptions,

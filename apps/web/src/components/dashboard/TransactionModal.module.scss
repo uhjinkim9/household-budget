@@ -81,6 +81,15 @@
   color: $green;
   font-size: 13px;
 }
+.incomeHint {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: $radius-sm;
+  background: #e8f6f2;
+  color: #1f7a6b;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .foodItems {
   display: grid;
   gap: 10px;

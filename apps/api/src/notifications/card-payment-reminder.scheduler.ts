@@ -2,7 +2,7 @@ import { monthlyOccurrences } from "../transactions/monthly-occurrences";
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
-import { LessThanOrEqual, Not, Repository } from "typeorm";
+import { In, LessThanOrEqual, Repository } from "typeorm";
 import { CardPaymentNotification } from "../entities/card-payment-notification.entity";
 import {
   PaymentMethod,
@@ -91,7 +91,8 @@ export class CardPaymentReminderScheduler {
       where: {
         paymentMethodId: cardId,
         date: LessThanOrEqual(to),
-        type: Not(TransactionType.BALANCE),
+        // 예산·수입은 카드 결제 대금에 포함하지 않습니다.
+        type: In([TransactionType.FIXED, TransactionType.VARIABLE]),
       },
     });
     return rows.reduce((sum, row) => {

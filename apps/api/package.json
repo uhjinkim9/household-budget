@@ -18,6 +18,7 @@
     "test:account-deletion": "npm run build && node --test test/account-deletion.test.cjs",
     "test:notices": "npm run build && node --test test/notices.test.cjs",
     "test:transaction-list-range": "npm run build && node --test test/transaction-list-range.test.cjs",
+    "test:income": "npm run build && node --test test/income-transactions.test.cjs",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert"
   },

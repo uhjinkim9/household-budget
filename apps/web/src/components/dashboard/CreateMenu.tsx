@@ -10,6 +10,7 @@ const actions: Array<{ type: TransactionType; label: string; description: string
   { type: 'BALANCE', label: '예산', description: '현재 가진 금액 기록', icon: '₩', tone: 'balanceIcon' },
   { type: 'FIXED', label: '정기 지출', description: '매월 반복되는 지출', icon: '↻', tone: 'fixedIcon' },
   { type: 'VARIABLE', label: '일반 지출', description: '한 번 발생한 지출', icon: '⌁', tone: 'variableIcon' },
+  { type: 'INCOME', label: '수입', description: '월급·용돈 등 들어온 돈', icon: '↗', tone: 'incomeIcon' },
 ];
 
 export function CreateMenu({ onSelect, onChooseRecord }: {
@@ -32,7 +33,7 @@ export function CreateMenu({ onSelect, onChooseRecord }: {
       } else {
         setOpen(value => !value);
       }
-    }}>＋ 지출 기록</Button>
+    }}>＋ 내역 기록</Button>
     {open && <div className={s.dropdownPanel} role="menu">
       {actions.map(action => <button className={s.menuItem} role="menuitem" key={action.type} onClick={() => select(action.type)}>
         <i className={`${s.itemIcon} ${s[action.tone]}`}>{action.icon}</i>

@@ -5,7 +5,7 @@ import {
 import { Controller, Get, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Between, LessThanOrEqual, Not, Repository } from "typeorm";
+import { Between, In, LessThanOrEqual, Repository } from "typeorm";
 import {
   BalanceMode,
   Transaction,
@@ -84,7 +84,11 @@ export class DashboardController {
       .reduce((sum, row) => sum + Number(row.amount), 0);
     const immediateSpending = new Map<string | null, number>();
     for (const row of rows) {
-      if (row.type === TransactionType.BALANCE || row.date > asOf) continue;
+      if (
+        row.type === TransactionType.BALANCE ||
+        row.type === TransactionType.INCOME ||
+        row.date > asOf
+      ) continue;
       const method = row.paymentMethodId
         ? methodById.get(row.paymentMethodId)
         : undefined;
@@ -131,6 +135,8 @@ export class DashboardController {
       .filter((item) => item.type === "UNASSIGNED")
       .reduce((sum, item) => sum + item.amount, 0);
     const creditCardIds = new Set(creditCards.map((card) => card.id));
+    // 수입은 지출·카드 실적과 섞이지 않게 같은 기간(from~asOf) 기준으로 따로 합산합니다.
+    const incomeTotal = await this.sumIncomeInRange(rows, from, asOf);
     const creditCardPrepaid = rows
       .filter(
         (row) =>
@@ -146,7 +152,7 @@ export class DashboardController {
         0,
       );
     return {
-      balance: base + accumulated - immediateSpent,
+      balance: base + accumulated + incomeTotal - immediateSpent,
       mode: reset ? BalanceMode.MONTHLY_RESET : BalanceMode.CUMULATIVE,
       resetAt,
       budgetPeriod: resetAt ? { from: resetAt, nextResetAt } : null,
@@ -156,6 +162,7 @@ export class DashboardController {
         resetBase: base,
         budgetAdjustments:
           accumulated + creditCardPrepaid,
+        incomeTotal,
         checkCardSpent,
         unassignedSpent,
         spendingByPaymentMethod,
@@ -192,12 +199,16 @@ export class DashboardController {
     const occurrences = expandMonthlyOccurrences(rows, from, to);
     const methods = await this.paymentMethods.findBy({ workspaceId });
     const spent = occurrences
-      .filter((row) => row.type !== TransactionType.BALANCE)
+      .filter(
+        (row) =>
+          row.type === TransactionType.FIXED || row.type === TransactionType.VARIABLE,
+      )
       .reduce((sum, row) => sum + Number(row.amount), 0);
     const fixed = occurrences
       .filter((row) => row.type === TransactionType.FIXED)
       .reduce((sum, row) => sum + Number(row.amount), 0);
     const { balance } = await this.balance(user, { workspaceId, asOf: to });
+    const incomeTotal = await this.sumIncomeInRange(rows, from, to);
 
     const cards = methods
       .filter((method) =>
@@ -210,7 +221,7 @@ export class DashboardController {
           .filter(
             (row) =>
               row.paymentMethodId === card.id &&
-              row.type !== TransactionType.BALANCE &&
+              (row.type === TransactionType.FIXED || row.type === TransactionType.VARIABLE) &&
               !row.isPerformanceExcluded,
           )
           .reduce((sum, row) => sum + Number(row.amount), 0);
@@ -229,6 +240,8 @@ export class DashboardController {
       spent,
       fixed,
       variable: spent - fixed,
+      incomeTotal,
+      netCashFlow: incomeTotal - spent,
       balance,
       count: occurrences.length,
       cards,
@@ -263,7 +276,7 @@ export class DashboardController {
       where: {
         workspaceId,
         date: LessThanOrEqual(to),
-        type: Not(TransactionType.BALANCE),
+        type: In([TransactionType.FIXED, TransactionType.VARIABLE]),
       },
       relations: { foodItems: true },
     });
@@ -342,6 +355,38 @@ export class DashboardController {
   private dateWithClampedDay(year: number, month: number, day: number) {
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+  }
+
+  /** 기간(from~to) 안에 발생하는 수입(단건 + 매월 정기 회차)을 합산합니다. */
+  private async sumIncomeInRange(rows: Transaction[], from: string, to: string) {
+    let total = 0;
+    for (const row of rows) {
+      if (row.type !== TransactionType.INCOME) continue;
+      if (row.recurrenceRule === "MONTHLY") {
+        const dates = await this.incomeOccurrenceDates(row, from, to);
+        total += Number(row.amount) * dates.length;
+      } else if (row.date >= from && row.date <= to) {
+        total += Number(row.amount);
+      }
+    }
+    return total;
+  }
+
+  private async incomeOccurrenceDates(row: Transaction, from: string, to: string) {
+    const scheduleFrom = row.rollToBusinessDay ? this.shiftMonths(from, -2) : from;
+    const scheduled = monthlyOccurrences(row, scheduleFrom, to);
+    const dates = row.rollToBusinessDay
+      ? await Promise.all(
+          scheduled.map((date) => this.businessDays.nextBusinessDay(date)),
+        )
+      : scheduled;
+    return dates.filter((date) => date >= from && date <= to);
+  }
+
+  private shiftMonths(value: string, offset: number) {
+    const [year, month] = value.split("-").map(Number);
+    if (!Number.isFinite(year) || year < 2) return value;
+    return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
   }
 
   private async nextCreditCardPaymentDate(

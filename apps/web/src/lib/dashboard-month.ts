@@ -16,11 +16,13 @@ export interface MonthSpendingSummary {
   spent: number;
   fixed: number;
   variable: number;
+  income: number;
 }
 
 /**
- * 선택한 달(YYYY-MM)에 발생하는 지출을 정기·일반으로 나눠 합산합니다.
- * - 매월 반복되는 정기 지출은 등록일이 달 이전이어도 그 달에 발생하는 회차 1회만 포함합니다.
+ * 선택한 달(YYYY-MM)에 발생하는 지출을 정기·일반으로 나눠 합산하고,
+ * 수입(INCOME)은 별도로 합산합니다.
+ * - 매월 반복되는 정기 지출·정기 수입은 등록일이 달 이전이어도 그 달에 발생하는 회차 1회만 포함합니다.
  * - 중지일 이후이거나 제외된 회차는 occurrenceInMonth가 걸러냅니다.
  * - 예산(BALANCE) 기록은 지출이 아니므로 제외합니다.
  */
@@ -31,17 +33,18 @@ export function summarizeMonthSpending(
   const { from, to } = monthBoundsFromKey(month);
   let fixed = 0;
   let variable = 0;
+  let income = 0;
   for (const item of items) {
-    if (item.type !== "FIXED" && item.type !== "VARIABLE") continue;
     const occursInMonth =
       item.recurrenceRule === "MONTHLY"
         ? Boolean(occurrenceInMonth(item, from))
         : item.date >= from && item.date <= to;
     if (!occursInMonth) continue;
-    if (item.type === "FIXED") fixed += Number(item.amount);
-    else variable += Number(item.amount);
+    if (item.type === "INCOME") income += Number(item.amount);
+    else if (item.type === "FIXED") fixed += Number(item.amount);
+    else if (item.type === "VARIABLE") variable += Number(item.amount);
   }
-  return { spent: fixed + variable, fixed, variable };
+  return { spent: fixed + variable, fixed, variable, income };
 }
 
 /**
@@ -56,7 +59,7 @@ export function monthDisplayName(month: string, todayMonth: string) {
 
 /** 요약 카드의 "목록 보기" 링크. 선택한 달의 거래 내역을 해당 유형으로 엽니다. */
 export function summaryTransactionsHref(
-  type: "SPENDING" | "FIXED" | "VARIABLE",
+  type: "SPENDING" | "FIXED" | "VARIABLE" | "INCOME",
   month: string,
 ) {
   const query = new URLSearchParams({ type, month });

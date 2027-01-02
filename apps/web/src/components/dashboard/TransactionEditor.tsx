@@ -45,10 +45,14 @@ export function TransactionEditor({ workspaceId, selected, onClose, readOnly }: 
       ...value,
       workspaceId,
       recurrenceRule:
-        value.type === "FIXED" ||
-        (value.type === "BALANCE" && value.balanceMode === "MONTHLY_RESET")
-          ? "MONTHLY"
-          : undefined,
+        value.type === "INCOME"
+          ? value.recurrenceRule === "MONTHLY"
+            ? "MONTHLY"
+            : undefined
+          : value.type === "FIXED" ||
+              (value.type === "BALANCE" && value.balanceMode === "MONTHLY_RESET")
+            ? "MONTHLY"
+            : undefined,
     };
     if (options?.copy) {
       const created = await api.createTransaction(body);
