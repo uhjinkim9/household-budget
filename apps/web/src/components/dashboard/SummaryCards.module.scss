@@ -1,20 +1,23 @@
 @use '../../styles/tokens' as *;
 .grid {
   display: grid;
-  /* 카드 5개: 첫 줄 3개(span 2), 둘째 줄 2개(span 3)로 빈 칸 없이 채웁니다. */
-  grid-template-columns: repeat(6, 1fr);
+  /* 카드 3개: 예산 1칸 · 수입 1칸 · 총 지출 2칸 (PC 4칸) */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 .card {
   @include card;
-  grid-column: span 2;
   padding: 18px 20px;
   display: grid;
   gap: 9px;
   transition: .18s ease;
 }
-.card:nth-child(n + 4) {
-  grid-column: span 3;
+.budgetCard,
+.incomeCard {
+  grid-column: span 1;
+}
+.spendingCard {
+  grid-column: span 2;
 }
 .buttonCard {
   width: 100%;
@@ -28,9 +31,10 @@
   border-color: #b9cbbf;
   box-shadow: 0 10px 25px rgba(27, 54, 39, .08);
 }
-.card > div {
+.head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   color: $muted;
   font-size: 13px;
   font-weight: 700;
@@ -39,24 +43,11 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
+  flex: none;
 }
 .card strong {
   font-size: 22px;
   letter-spacing: -.5px;
-}
-.card .projected {
-  margin-top: 1px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: $mint;
-  color: $green;
-  align-items: center;
-}
-.projected span {
-  font-size: 11px;
-}
-.projected b {
-  font-size: 14px;
 }
 .card small {
   color: $muted;
@@ -69,8 +60,51 @@
   opacity: 0;
   transition: .18s;
 }
-.card:hover em {
+.card:hover > em,
+.spendingMain:hover em,
+.spendingItem:hover em {
   opacity: 1;
+}
+.spendingMain {
+  display: grid;
+  gap: 9px;
+  color: inherit;
+}
+.spendingSplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid $line;
+}
+.spendingItem {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid $line;
+  border-radius: $radius-sm;
+  background: $canvas;
+  color: inherit;
+  transition: .18s ease;
+}
+.spendingItem:hover {
+  border-color: #b9cbbf;
+  background: $mint;
+}
+.spendingLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $muted;
+  font-size: 12px;
+  font-weight: 700;
+}
+.spendingItem b {
+  font-size: 16px;
+  letter-spacing: -.3px;
+}
+.spendingItem em {
+  font-size: 11px;
 }
 .balance {
   background: $green;
@@ -89,36 +123,34 @@
 }
 @media (max-width: 1050px) {
   .grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .card:nth-child(n + 4) {
-    grid-column: auto;
-  }
-  .card:last-child {
-    grid-column: 1 / -1;
-  }
+  /* 예산·수입은 한 줄에 2개, 총 지출은 두 칸 전체를 차지합니다. */
 }
 @media (max-width: 560px) {
   .grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }
-  .card:last-child {
+  .budgetCard,
+  .incomeCard,
+  .spendingCard {
     grid-column: auto;
   }
   .card {
     padding: 14px 16px;
     gap: 6px;
   }
-  .card > div {
+  .spendingMain {
+    gap: 6px;
+  }
+  .head {
     font-size: 13px;
   }
   .card strong {
     font-size: 18px;
     line-height: 1.3;
   }
-  .projected span,
-  .projected b,
   .card small,
   .card em {
     font-size: 12px;
@@ -126,14 +158,32 @@
   .card em {
     opacity: 1;
   }
+  .spendingSplit {
+    gap: 8px;
+    padding-top: 10px;
+  }
+  .spendingItem {
+    gap: 2px;
+    padding: 8px 10px;
+  }
+  .spendingItem b {
+    font-size: 15px;
+  }
+  .spendingItem em {
+    font-size: 11px;
+  }
 }
 :global(html[data-large-text]) .card {
-  > div,
+  .head,
   em {
     font-size: 16px;
   }
 
   strong {
     font-size: 26px;
+  }
+
+  .spendingItem b {
+    font-size: 20px;
   }
 }
