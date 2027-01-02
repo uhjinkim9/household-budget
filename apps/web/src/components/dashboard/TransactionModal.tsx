@@ -389,13 +389,6 @@ export function TransactionModal({
             </FormField>
           </div>
 
-          {activeType === "BALANCE" && (
-            <p className={s.notice}>
-              월초 시작 예산·예산 조정용이에요. 월급·용돈은 &apos;수입&apos;에
-              입력해 주세요.
-            </p>
-          )}
-
           {isIncome && (
             <Checkbox
               checked={incomeMonthly}
@@ -420,13 +413,6 @@ export function TransactionModal({
                 </small>
               )}
             </Checkbox>
-          )}
-
-          {isIncome && (
-            <p className={s.incomeHint}>
-              수입은 소비·카드 실적에 잡히지 않아요. 입금받은 계좌는 메모에
-              남겨두면 편해요.
-            </p>
           )}
 
           {isSpending && (
