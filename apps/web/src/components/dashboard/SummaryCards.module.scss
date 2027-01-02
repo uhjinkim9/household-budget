@@ -173,6 +173,93 @@
     font-size: 11px;
   }
 }
+/* PC(모바일 브레이크포인트 초과): 카드 안의 "목록 보기" 문구는 레이아웃에서 빼고
+   호버·포커스 시에만 절대 위치 툴팁으로 띄웁니다. */
+@media (min-width: 561px) {
+  .grid {
+    gap: 12px;
+  }
+  .card {
+    position: relative;
+    padding: 13px 16px;
+    gap: 5px;
+  }
+  .spendingMain {
+    position: relative;
+    gap: 5px;
+  }
+  .spendingSplit {
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .spendingItem {
+    position: relative;
+    gap: 1px;
+    padding: 5px 9px;
+  }
+  .card em {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 2;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: $ink;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(24, 34, 29, .18);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(3px);
+    transition: opacity .16s ease, transform .16s ease, visibility .16s;
+    pointer-events: none;
+  }
+  .spendingMain em {
+    right: 0;
+    bottom: 0;
+  }
+  .spendingItem em {
+    top: 3px;
+    right: 5px;
+    bottom: auto;
+    padding: 3px 6px;
+    border-radius: 6px;
+    font-size: 10px;
+  }
+  .card:hover > em,
+  .card:focus-visible > em,
+  .spendingMain:hover em,
+  .spendingMain:focus-visible em,
+  .spendingItem:hover em,
+  .spendingItem:focus-visible em {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+}
+/* PC 4열: 총 지출 카드는 왼쪽에 합계, 오른쪽에 정기·일반 지출 타일을 나란히 두어
+   예산·수입 카드와 높이를 맞춥니다. */
+@media (min-width: 1051px) {
+  .spendingCard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: center;
+    column-gap: 14px;
+  }
+  .spendingSplit {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 0 0 0 12px;
+    border-top: 0;
+    border-left: 1px solid $line;
+  }
+  .spendingItem {
+    padding: 3px 8px;
+    border-radius: 8px;
+  }
+}
 :global(html[data-large-text]) .card {
   .head,
   em {
@@ -185,5 +272,13 @@
 
   .spendingItem b {
     font-size: 20px;
+  }
+}
+@media (min-width: 561px) {
+  :global(html[data-large-text]) .card em {
+    font-size: 12px;
+  }
+  :global(html[data-large-text]) .card .spendingItem em {
+    font-size: 11px;
   }
 }
